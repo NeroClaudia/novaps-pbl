@@ -222,20 +222,21 @@ try {
 
     $user = $stmt->fetch();
 
-    if ($user) {
-        $accountKey = 'account:'
-            . $mode . ':'
-            . $user['user_id'];
+    $accountKey = $user
+        ? 'account:' . $mode . ':' . $user['user_id']
+        : 'unknown:' . $mode . ':' . hash(
+            'sha256',
+            $identifier ?? (string) ($auth['user_id'] ?? '')
+        );
 
-        if (!recovery_rate_allow($accountKey, 5)) {
-            $pdo->rollBack();
+    if (!recovery_rate_allow($accountKey, 5)) {
+        $pdo->rollBack();
 
-            json_error(
-                'TOO_MANY_ATTEMPTS',
-                'Terlalu banyak percobaan. Coba lagi nanti.',
-                429
-            );
-        }
+        json_error(
+            'TOO_MANY_ATTEMPTS',
+            'Terlalu banyak percobaan. Coba lagi nanti.',
+            429
+        );
     }
 
     $dummyHash =

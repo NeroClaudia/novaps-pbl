@@ -56,7 +56,7 @@ function verify_recovery_pin(string $pin, string $hash): bool {
 function recovery_rate_allow(string $key, int $limit): bool
 {
     $dir = rtrim(
-        (string) env('RECOVERY_RATE_DIR', ''),
+        (string) env('RECOVERY_RATE_DIR', BASE_PATH . '/novaps-private/recovery'),
         '/\\'
     );
 
