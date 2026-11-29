@@ -11,6 +11,7 @@
 
 require __DIR__ . '/../../../app/includes/bootstrap.php';
 require_once __DIR__ . '/../../../app/includes/storage.php';
+require_once __DIR__ . '/../../../app/includes/recovery.php';
 
 header('Cache-Control: no-store');
 
@@ -25,6 +26,8 @@ $rawPhone = $_POST['phone'] ?? null;
 $rawEmail = $_POST['email'] ?? null;
 $address = $_POST['address'] ?? null;
 $password = $_POST['password'] ?? null;
+$recoveryPin = $_POST['recovery_pin'] ?? null;
+$confirmPin = $_POST['confirm_pin'] ?? null;
 $docType = $_POST['identity_doc_type'] ?? null;
 
 if (
@@ -36,6 +39,10 @@ if (
     !is_string($docType)
 ) {
     json_error('VALIDATION_ERROR', 'Semua data registrasi wajib diisi', 422);
+}
+
+if (!is_string($recoveryPin) || !is_string($confirmPin) || !valid_recovery_pin($recoveryPin) || $recoveryPin !== $confirmPin) {
+    json_error('INVALID_RECOVERY_PIN', 'Recovery PIN harus terdirii dari 6 digit, tidak mudah ditebak, dan sesuai dengan konfirmasinya', 422);
 }
 
 $fullName = trim($fullName);
@@ -132,10 +139,9 @@ $committed = false;
 $stage = 'database';
 
 try {
-    $passwordHash = password_hash(
-        $password,
-        PASSWORD_DEFAULT
-    );
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+    $recoveryPinHash = hash_recovery_pin($recoveryPin);
 
     $pdo->beginTransaction();
 
@@ -144,30 +150,32 @@ try {
     // sebelum melakukan upload ke Supabase Storage.
     $stmt = $pdo->prepare(
         "INSERT INTO users (
-            role,
-            full_name,
-            phone,
-            email,
-            address,
-            password_hash,
-            identity_doc_type,
-            identity_doc_verified
-        )
-        VALUES (
-            'customer',
-            :full_name,
-            :phone,
-            :email,
-            :address,
-            :password_hash,
-            :identity_doc_type,
-            FALSE
-        )
-        RETURNING
-            user_id,
-            full_name,
-            phone,
-            email"
+        role,
+        full_name,
+        phone,
+        email,
+        address,
+        password_hash,
+        recovery_pin_hash,
+        identity_doc_type,
+        identity_doc_verified
+    )
+    VALUES (
+        'customer',
+        :full_name,
+        :phone,
+        :email,
+        :address,
+        :password_hash,
+        :recovery_pin_hash,
+        :identity_doc_type,
+        FALSE
+    )
+    RETURNING
+        user_id,
+        full_name,
+        phone,
+        email"
     );
 
     $stmt->execute([
@@ -176,6 +184,7 @@ try {
         'email' => $email,
         'address' => $address,
         'password_hash' => $passwordHash,
+        'recovery_pin_hash' => $recoveryPinHash,
         'identity_doc_type' => $docType
     ]);
 

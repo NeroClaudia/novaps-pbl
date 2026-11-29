@@ -95,14 +95,16 @@ $authPage = 'login';
           </button>
         </form>
         <div class="mt-4 grid gap-1.5 text-center text-xs">
-          <p>
-            Forget your password?
+        <p>
+            Forgot your password?
+
             <a
-              href="/pages/forgot-password.php"
-              class="ml-2 text-blue-600 underline underline-offset-[3px] transition-all duration-150 hover:text-blue-700 hover:underline-offset-[5px]"
-              >Change Password</a
+                href="/pages/forgot-password.php"
+                class="ml-2 text-blue-600 underline underline-offset-[3px] transition-all duration-150 hover:text-blue-700"
             >
-          </p>
+                Reset Password
+            </a>
+        </p>
           <p>
             Doesn’t have account?
             <a

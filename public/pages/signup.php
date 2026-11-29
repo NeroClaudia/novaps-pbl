@@ -28,7 +28,7 @@ $authPage = 'signup';
     <link rel="stylesheet" href="/assets/css/signup.css" />
     <link rel="stylesheet" href="/assets/css/password-toggle.css">
     <script src="/assets/js/shared/session.js"></script>
-    <script src="/assets/js/shared/validation.js" defer></script>
+    <script src="<?= asset('/assets/js/shared/validation.js') ?>" defer></script>
     <script src="/assets/js/shared/image.js" defer></script>
     <script src="<?= asset('/assets/js/signup.js') ?>" defer></script>
     <script src="/assets/js/shared/password-toggle.js" defer></script>
@@ -251,6 +251,58 @@ $authPage = 'signup';
               class="mt-0.5 text-[11px] text-red-600 empty:hidden"
             ></p>
           </div>
+
+          <div data-field class="group/field mb-2.5">
+              <label for="recovery-pin">
+                  Recovery PIN
+              </label>
+
+              <input
+                  type="password"
+                  id="recovery-pin"
+                  name="recovery_pin"
+                  inputmode="numeric"
+                  autocomplete="new-password"
+                  maxlength="6"
+                  data-validate="recoveryPin"
+                  class="h-8 w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 text-sm transition-all duration-150 hover:border-indigo-300 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-indigo-500/20 group-data-[invalid]/field:border-red-600"
+              />
+
+              <p class="mt-0.5 text-[10px] text-slate-400">
+                  Create a secret 6-digit PIN to recover your password.
+              </p>
+
+              <p
+                  data-error
+                  role="alert"
+                  class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+              ></p>
+          </div>
+
+          <div data-field class="group/field mb-2.5">
+              <label for="confirm-pin">
+                  Confirm Recovery PIN
+              </label>
+
+              <input
+                  type="password"
+                  id="confirm-pin"
+                  name="confirm_pin"
+                  inputmode="numeric"
+                  autocomplete="new-password"
+                  maxlength="6"
+                  data-validate="required matchPin"
+                  data-match="#recovery-pin"
+                  class="h-8 w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 text-sm transition-all duration-150 hover:border-indigo-300 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-indigo-500/20 group-data-[invalid]/field:border-red-600"
+              />
+
+              <p
+                  data-error
+                  role="alert"
+                  class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+              ></p>
+          </div>
+
           <button
             type="submit"
             class="btn btn-indigo mt-[18px] h-12 w-full p-0 text-[22px] disabled:cursor-wait disabled:opacity-80 disabled:hover:translate-y-0 disabled:hover:shadow-none"
