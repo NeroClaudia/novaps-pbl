@@ -33,6 +33,8 @@
     email: form.elements.email,
     password: form.elements.password,
     confirm: form.elements.confirm,
+    recoveryPin: form.elements.recovery_pin,
+    confirmPin: form.elements.confirm_pin,
     identityType: form.elements.identity_doc_type,
     identityFile: form.elements.identity_doc
   };
@@ -233,7 +235,9 @@ function showPreview(file) {
       fields.address,
       fields.email,
       fields.password,
-      fields.confirm
+      fields.confirm,
+      fields.recoveryPin,
+      fields.confirmPin
     ];
 
     let valid = true;
@@ -305,6 +309,16 @@ function showPreview(file) {
     data.append(
       "password",
       fields.password.value
+    );
+
+    data.append(
+      "recovery_pin",
+      fields.recoveryPin.value
+    );
+
+    data.append(
+      "confirm_pin",
+      fields.confirmPin.value
     );
 
     data.append(

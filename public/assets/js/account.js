@@ -294,16 +294,6 @@
     }
   });
 
-  // Endpoint penggantian password yang aman belum dibuat.
-  // Jangan menjalankan mekanisme password demo lama.
-  const passwordButton = document.getElementById("change-password");
-
-  if (passwordButton) {
-    passwordButton.disabled = true;
-    passwordButton.title =
-      "Change password will be enabled after backend integration.";
-  }
-
   function initializeProfile() {
     const initialProfile = document.getElementById("initial-profile");
 

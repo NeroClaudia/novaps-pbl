@@ -103,7 +103,8 @@ try {
     $authData = [
         'user_id' => (int) $user['user_id'],
         'full_name' => $user['full_name'],
-        'role' => 'customer'
+        'role' => 'customer',
+        'password_fingerprint' => hash('sha256', $user['password_hash'])
     ];
 
     $_SESSION['auth'] = $authData;

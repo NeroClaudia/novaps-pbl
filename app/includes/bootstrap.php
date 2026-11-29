@@ -52,3 +52,43 @@ require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/auth.php';
+
+
+$customerAuth = $_SESSION['auth'] ?? null;
+
+if (
+    is_array($customerAuth) &&
+    ($customerAuth['role'] ?? null) === 'customer'
+) {
+    $stmt = $pdo->prepare(
+        "SELECT password_hash
+         FROM users
+         WHERE user_id = :user_id
+           AND role = 'customer'"
+    );
+
+    $stmt->execute([
+        'user_id' => (int) $customerAuth['user_id']
+    ]);
+
+    $currentHash = $stmt->fetchColumn();
+
+    $sessionFingerprint =
+        $customerAuth['password_fingerprint'] ?? '';
+
+    if (
+        !is_string($currentHash) ||
+        !is_string($sessionFingerprint) ||
+        !hash_equals(
+            hash('sha256', $currentHash),
+            $sessionFingerprint
+        )
+    ) {
+        unset(
+            $_SESSION['auth'],
+            $_SESSION['password_csrf']
+        );
+
+        session_regenerate_id(true);
+    }
+}

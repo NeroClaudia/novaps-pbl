@@ -13,3 +13,5 @@ node_modules
 # File sementara
 *.log
 *.http
+
+novaps-private/

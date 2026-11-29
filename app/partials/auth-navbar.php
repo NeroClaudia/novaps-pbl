@@ -28,7 +28,11 @@
         </a>
 
         <nav class="flex items-center">
-            <?php if ($authPage === 'signup'): ?>
+            <?php if ($authPage === 'account'): ?>
+                <a href="/pages/account.php" class="btn btn-outline rounded px-[18px] py-2 text-[15px] font-semibold">
+                    My Account
+                </a>
+            <?php elseif ($authPage === 'signup'): ?>
                 <a
                     href="/pages/login.php"
                     class="btn btn-outline rounded px-[18px] py-2 text-[15px] font-semibold"

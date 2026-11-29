@@ -282,289 +282,54 @@ try {
 
       <!-- Password -->
       <section
-        id="password-view"
-        class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
+          id="password-view"
+          class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
       >
-        <div class="flex items-start justify-between">
-          <h2 class="font-display text-base font-bold text-black">Password</h2>
-          <button type="button" id="change-password" class="btn btn-edit">
-            Change Password
-          </button>
-        </div>
-        <p class="mt-1 tracking-widest" aria-label="Hidden password">
-          **********
-        </p>
+          <div class="flex items-start justify-between">
+
+              <h2 class="font-display text-base font-bold text-black">
+                  Password
+              </h2>
+
+              <a
+                  href="/pages/forgot-password.php"
+                  class="btn btn-edit"
+              >
+                  Change Password
+              </a>
+
+          </div>
+
+          <p class="mt-1 tracking-widest"
+            aria-label="Hidden password">
+              **********
+          </p>
       </section>
 
-      <form id="password-form" hidden novalidate>
-        <section class="mt-0 rounded-lg border border-slate-200 bg-white p-6">
-          <h2 class="font-display text-base font-bold text-black">Password</h2>
-          <p
-            id="password-banner"
-            role="status"
-            class="mt-3 rounded-md bg-blue-100 px-3 py-2 text-center text-sm text-blue-950"
-          >
-            You are currently editing password, don’t forget to save your
-            changes.
+      <!-- Recovery PIN -->
+      <section
+          class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
+      >
+          <div class="flex items-start justify-between">
+
+              <h2 class="font-display text-base font-bold text-black">
+                  Recovery PIN
+              </h2>
+
+              <a
+                  href="/pages/forgot-password.php?mode=pin"
+                  class="btn btn-edit"
+              >
+                  Manage PIN
+              </a>
+
+          </div>
+
+          <p class="mt-1 text-sm text-slate-500">
+              Create or change your recovery PIN to recover
+              access to your account.
           </p>
-          <div id="reset-email-field" hidden class="mt-3">
-            <label for="reset-email" class="mb-0.5 block text-base"
-              >Email</label
-            >
-            <input
-              type="email"
-              id="reset-email"
-              readonly
-              class="field-input"
-              aria-describedby="reset-email-hint"
-            />
-            <p id="reset-email-hint" class="mt-0.5 text-[11px] text-slate-400">
-              This is the email of your account.
-            </p>
-            <button
-              type="button"
-              id="remember-toggle"
-              class="mt-1 inline-block cursor-pointer text-xs text-blue-600 underline underline-offset-2 transition-all duration-150 hover:translate-x-0.5 hover:text-blue-700 active:scale-95"
-            >
-              Remembered it? Use your current password
-            </button>
-          </div>
-          <div id="current-field" data-field class="group/field mt-3">
-            <label for="current-password" class="mb-0.5 block text-base"
-              >Current Password</label
-            >
-            <div class="group/pw relative">
-              <input
-                type="password"
-                id="current-password"
-                name="current-password"
-                autocomplete="current-password"
-                data-validate="required"
-                class="field-input pr-9"
-              />
-              <button
-                type="button"
-                data-toggle-password
-                aria-label="Show password"
-                aria-pressed="false"
-                class="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded text-slate-500 transition-all duration-150 hover:scale-110 hover:text-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-500 active:scale-90"
-              >
-                <span class="group-data-[visible]/pw:hidden"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
-                    />
-                    <circle cx="12" cy="12" r="3" /></svg
-                ></span>
-                <span class="hidden group-data-[visible]/pw:block"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 3l18 18M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4-.8M10 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"
-                    />
-                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg
-                ></span>
-              </button>
-            </div>
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-            <button
-              type="button"
-              id="forgot-toggle"
-              class="mt-1 inline-block cursor-pointer text-xs text-blue-600 underline underline-offset-2 transition-all duration-150 hover:translate-x-0.5 hover:text-blue-700 active:scale-95"
-            >
-              Forgot your current password?
-            </button>
-          </div>
-          <div data-field class="group/field mt-3">
-            <label for="new-password" class="mb-0.5 block text-base"
-              >New Password</label
-            >
-            <div class="group/pw relative">
-              <input
-                type="password"
-                id="new-password"
-                name="new-password"
-                autocomplete="new-password"
-                data-validate="password different"
-                data-other="#current-password"
-                class="field-input pr-9"
-              />
-              <button
-                type="button"
-                data-toggle-password
-                aria-label="Show password"
-                aria-pressed="false"
-                class="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded text-slate-500 transition-all duration-150 hover:scale-110 hover:text-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-500 active:scale-90"
-              >
-                <span class="group-data-[visible]/pw:hidden"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
-                    />
-                    <circle cx="12" cy="12" r="3" /></svg
-                ></span>
-                <span class="hidden group-data-[visible]/pw:block"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 3l18 18M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4-.8M10 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"
-                    />
-                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg
-                ></span>
-              </button>
-            </div>
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-            <div class="mt-1.5" aria-live="polite">
-              <div class="flex gap-1">
-                <span data-bar></span><span data-bar></span
-                ><span data-bar></span><span data-bar></span>
-              </div>
-              <p
-                id="strength-label"
-                class="mt-1 min-h-4 text-xs text-slate-500"
-              ></p>
-              <ul class="mt-1 grid gap-0.5 text-xs text-slate-400">
-                <li
-                  data-req="length"
-                  class="transition-colors before:content-['○_'] data-[ok]:text-green-600 data-[ok]:before:content-['✓_']"
-                >
-                  At least 8 characters
-                </li>
-                <li
-                  data-req="number"
-                  class="transition-colors before:content-['○_'] data-[ok]:text-green-600 data-[ok]:before:content-['✓_']"
-                >
-                  Contains a number
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div data-field class="group/field mt-3">
-            <label for="confirm-password" class="mb-0.5 block text-base"
-              >Confirm New Password</label
-            >
-            <div class="group/pw relative">
-              <input
-                type="password"
-                id="confirm-password"
-                name="confirm-password"
-                autocomplete="new-password"
-                data-validate="match"
-                data-match="#new-password"
-                class="field-input pr-9"
-              />
-              <button
-                type="button"
-                data-toggle-password
-                aria-label="Show password"
-                aria-pressed="false"
-                class="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded text-slate-500 transition-all duration-150 hover:scale-110 hover:text-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-500 active:scale-90"
-              >
-                <span class="group-data-[visible]/pw:hidden"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
-                    />
-                    <circle cx="12" cy="12" r="3" /></svg
-                ></span>
-                <span class="hidden group-data-[visible]/pw:block"
-                  ><svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 3l18 18M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4-.8M10 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"
-                    />
-                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg
-                ></span>
-              </button>
-            </div>
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
-        </section>
-        <div class="mt-6 flex items-center justify-between">
-          <button
-            type="button"
-            id="cancel-password"
-            class="btn border-2 border-slate-800 bg-white px-[25px] py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-800 hover:text-white"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            class="btn btn-indigo px-6 py-2.5 text-base font-semibold"
-          >
-            Save Change
-          </button>
-        </div>
-      </form>
+      </section>
     </main>
 
     <div

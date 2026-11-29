@@ -46,6 +46,37 @@
       if (f.size > 5 * 1024 * 1024) return "The image must be 5 MB or smaller.";
       return "";
     },
+    recoveryPin: function (v) {
+        if (!/^[0-9]{6}$/.test(v)) {
+            return "Recovery PIN must contain 6 digits.";
+        }
+
+        const weakPins = [
+            "123456",
+            "654321",
+            "012345",
+            "543210",
+            "121212",
+            "112233",
+            "123123",
+            "696969"
+        ];
+
+        if (
+            new Set(v).size === 1 ||
+            weakPins.includes(v)
+        ) {
+            return "Please choose a stronger recovery PIN.";
+        }
+
+        return "";
+    },
+
+    matchPin: function (v, el, form) {
+        return v === form.querySelector(el.dataset.match).value
+            ? ""
+            : "Recovery PINs do not match.";
+    },
   };
 
   // The [data-invalid] attribute drives the red border through Tailwind
