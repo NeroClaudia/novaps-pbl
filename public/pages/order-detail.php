@@ -67,6 +67,158 @@ $allReturned = count($rentalStatuses) > 0
     && count(array_unique($rentalStatuses)) === 1
     && $rentalStatuses[0] === 'Returned';
 
+// Order Timeline
+$isQris = $booking['payment_method'] === 'QRIS';
+
+$isTerminal = in_array($status, ['Expired', 'Cancelled', 'Rejected'], true) || $booking['fulfillment_status'] === 'Cancelled';
+
+$isPaid = $status === 'Paid';
+
+$isShipped = $isPaid && in_array($booking['fulfillment_status'], ['Shipped', 'Complete'], true);
+
+$isDelivered = $isPaid && $booking['fulfillment_status'] === 'Complete';
+
+$proofSubmitted = $isQris && ($booking['payment']['proof_uploaded'] || in_array($status, ['AwaitingVerification', 'Paid', 'Rejected'], true));
+
+$returnedCount = count(array_filter($rentalStatuses, static fn(string $value): bool => $value === 'Returned'));
+
+$totalItems = count($rentalStatuses);
+
+$lastReturnedAt = null;
+
+if ($allReturned) {
+    foreach ($booking['items'] as $item) {
+        if ($item['returned_at'] === null) {
+            continue;
+        }
+
+        $returnedAt = new DateTimeImmutable($item['returned_at']);
+
+        if ($lastReturnedAt === null || $returnedAt > $lastReturnedAt) {
+            $allReturned = $returnedAt;
+        }
+
+    }
+}
+
+$timeline = [];
+
+$addStep = static function(string $title, string $description, string $state, ?string $time = null) use (&$timeline): void {
+    $timeline[] = [
+        'title' => $title,
+        'description' => $description,
+        'state' => $state,
+        'time' => $time
+    ];
+};
+
+//Step 1: Order placed
+
+$addStep('Order Placed', 'Your booking has been created', 'done', $booking['created_at']);
+
+//Step 2: Payment submission (QRIS Only)
+if ($isQris && (!$isTerminal || $proofSubmitted)) {
+    $addStep('Payment Submitted', $proofSubmitted ? 'Your payment proof has been received.' : 'Upload your QRIS payment proof.', $proofSubmitted ? 'done' : 'active');
+}
+
+//Terminal booking
+if ($isTerminal) {
+    $terminalTitle = match ($status) {
+        'Expired' => 'Payment Expired',
+        'Rejected' => 'Order Rejected',
+        default => 'Order Cancelled'
+    };
+
+    $terminalDescription = match ($status) {
+        'Expired' => 'The payment deadline has expired.',
+        'Rejected' => 'Your payment was rejected',
+        default => 'This booking has been cancelled'
+    };
+
+    $addStep($terminalTitle, $terminalDescription, 'failed', $booking['cancelled_at']);
+
+} else {
+    //Payment Verification
+     $addStep(
+        'Payment Verified',
+        $isPaid
+            ? 'Your payment has been confirmed.'
+            : ($isQris
+                ? 'Waiting for admin verification.'
+                : 'Waiting for cash payment confirmation.'),
+        $isPaid
+            ? 'done'
+            : ((!$isQris || $proofSubmitted)
+                ? 'active'
+                : 'pending'),
+        $isPaid
+            ? $booking['payment']['verified_at']
+            : null
+    );
+
+    /* Delivery */
+
+    $addStep(
+        'On Delivery',
+        $isDelivered
+            ? 'Your PlayStation has been delivered.'
+            : ($isShipped
+                ? 'Your PlayStation is on its way.'
+                : 'Waiting for order dispatch.'),
+        $isDelivered
+            ? 'done'
+            : ($isPaid ? 'active' : 'pending'),
+        $isShipped ? $booking['shipped_at'] : null
+    );
+
+    /* Rental activation */
+
+    $addStep(
+        'Rental Started',
+        $isDelivered
+            ? 'Your rental period has started.'
+            : 'Waiting for delivery confirmation.',
+        $isDelivered ? 'done' : 'pending',
+        $isDelivered
+            ? $booking['completed_at']
+            : null
+    );
+
+    /* Rental completion */
+
+    $returnDescription = match (true) {
+        $allReturned =>
+            'All rental units have been returned.',
+
+        $hasOverdue =>
+            'One or more units are overdue.',
+
+        $returnedCount > 0 =>
+            $returnedCount . ' of ' . $totalItems .
+            ' units have been returned.',
+
+        $isDelivered =>
+            'Return your units before the deadline.',
+
+        default =>
+            'Waiting for rental completion.'
+    };
+
+    $addStep(
+        'Rental Completed',
+        $returnDescription,
+        match (true) {
+            $allReturned => 'done',
+            $hasOverdue => 'failed',
+            $isDelivered => 'active',
+            default => 'pending'
+        },
+        $allReturned
+            ? $lastReturnedAt?->format(DATE_ATOM)
+            : null
+    );
+}
+
 $view = match (true) {
     $status === 'Expired' => [
         'title' => 'Order Canceled',
@@ -104,6 +256,16 @@ $view = match (true) {
         'glyph' => 'clock'
     ],
 
+    $status === 'Pending' &&
+    $booking['payment_method'] === 'Cash' => [
+        'title' => 'Waiting for Payment',
+        'subtitle' => 'Waiting for cash payment confirmation.',
+        'reason' => '',
+        'note' => 'Your rental is not active yet.',
+        'tone' => 'text-amber-500',
+        'glyph' => 'clock'
+    ],
+
     $status === 'Pending' => [
         'title' => 'Waiting for Payment',
         'subtitle' => 'Please complete your payment before the deadline.',
@@ -111,6 +273,15 @@ $view = match (true) {
         'note' => 'Your rental is not active yet.',
         'tone' => 'text-amber-500',
         'glyph' => 'clock'
+    ],
+
+    $status === 'Paid' && $booking['fulfillment_status'] === 'Shipped' => [
+        'title' => 'On Delivery',
+        'subtitle' => 'Your PlayStation is on its way',
+        'reason' => '',
+        'note' => 'Your rental starts after delivery confirmation',
+        'tone' => 'text-green-500',
+        'glyph' => 'check'
     ],
 
     $status === 'Paid' && $hasOverdue => [
@@ -173,6 +344,19 @@ function detail_money(float $amount): string
     return 'Rp' . number_format($amount, 0, ',', '.');
 }
 
+function detail_timeline_date(?string $value): string
+{
+    if ($value === null) {
+        return '';
+    }
+
+    return (new DateTimeImmutable($value))
+        ->setTimezone(
+            new DateTimeZone('Asia/Jakarta')
+        )
+        ->format('d M Y, H:i') . ' WIB';
+}
+
 ?>
 
 <!doctype html>
@@ -185,9 +369,9 @@ function detail_money(float $amount): string
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
-    <link rel="stylesheet" href="/assets/css/order-detail.css" />
+    <link rel="stylesheet" href="<?= asset('/assets/css/order-detail.css') ?>" />
     <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
-    <script src="/assets/js/shared/session.js" data-require-login="login.html"></script>
+    <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
     
@@ -249,6 +433,111 @@ function detail_money(float $amount): string
             Time left to pay
           </p>
         </div>
+
+        <section
+            class="order-timeline"
+            aria-labelledby="timeline-title"
+        >
+            <div class="timeline-header">
+                <h2 id="timeline-title">
+                    Order Progress
+                </h2>
+
+                <span class="timeline-method">
+                    <?= detail_escape(
+                        $booking['payment_method']
+                    ) ?>
+                </span>
+            </div>
+
+            <ol class="timeline-list">
+
+                <?php foreach ($timeline as $step): ?>
+
+                    <li
+                        class="timeline-step is-<?= detail_escape(
+                            $step['state']
+                        ) ?>"
+                        <?= $step['state'] === 'active'
+                            ? 'aria-current="step"'
+                            : '' ?>
+                    >
+                        <div
+                            class="timeline-marker"
+                            aria-hidden="true"
+                        >
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+
+                                <?php if ($step['state'] === 'done'): ?>
+
+                                    <path d="m5 12 4 4L19 6"/>
+
+                                <?php elseif ($step['state'] === 'failed'): ?>
+
+                                    <path d="M12 8v4"/>
+                                    <path d="M12 16h.01"/>
+
+                                <?php elseif ($step['state'] === 'active'): ?>
+
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <path d="M12 7v5l3 2"/>
+
+                                <?php else: ?>
+
+                                    <circle cx="12" cy="12" r="4"/>
+
+                                <?php endif; ?>
+
+                            </svg>
+                        </div>
+
+                        <div class="timeline-content">
+
+                            <div class="timeline-title">
+                                <?= detail_escape($step['title']) ?>
+                            </div>
+
+                            <p class="timeline-description">
+                                <?= detail_escape(
+                                    $step['description']
+                                ) ?>
+                            </p>
+
+                            <?php if ($step['time'] !== null): ?>
+
+                                <time
+                                    class="timeline-date"
+                                    datetime="<?= detail_escape(
+                                        (new DateTimeImmutable(
+                                            $step['time']
+                                        ))->format(DATE_ATOM)
+                                    ) ?>"
+                                >
+                                    <?= detail_escape(
+                                        detail_timeline_date(
+                                            $step['time']
+                                        )
+                                    ) ?>
+                                </time>
+
+                            <?php endif; ?>
+
+                        </div>
+                    </li>
+
+                <?php endforeach; ?>
+
+            </ol>
+        </section>
 
         <div id="rows" class="mt-4 border-t border-slate-300 pt-1.5">
 

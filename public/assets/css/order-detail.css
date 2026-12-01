@@ -1440,3 +1440,180 @@
     }
   }
 }
+
+/* ========================================
+   Order Progress Timeline
+   ======================================== */
+
+.order-timeline {
+    margin-top: 28px;
+    margin-bottom: 24px;
+    padding: 20px;
+
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.timeline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.timeline-header h2 {
+    color: #0f172a;
+    font-family: Poppins, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.timeline-method {
+    padding: 4px 10px;
+
+    background: #e2e8f0;
+    border-radius: 6px;
+
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.timeline-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.timeline-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px;
+    padding-bottom: 24px;
+}
+
+.timeline-step:last-child {
+    padding-bottom: 0;
+}
+
+/* Connecting line */
+
+.timeline-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+
+    top: 34px;
+    bottom: 0;
+    left: 16px;
+
+    width: 2px;
+    background: #e2e8f0;
+}
+
+/* Timeline marker */
+
+.timeline-marker {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    background: #e2e8f0;
+    border-radius: 50%;
+    color: #64748b;
+}
+
+.timeline-content {
+    min-width: 0;
+    padding-top: 3px;
+}
+
+.timeline-title {
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.timeline-description {
+    margin-top: 3px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.timeline-date {
+    display: block;
+    margin-top: 5px;
+
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* Completed step */
+
+.timeline-step.is-done .timeline-marker {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.timeline-step.is-done .timeline-title {
+    color: #166534;
+}
+
+.timeline-step.is-done:not(:last-child)::after {
+    background: #86efac;
+}
+
+/* Current step */
+
+.timeline-step.is-active .timeline-marker {
+    background: #6366f1;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px #e0e7ff;
+}
+
+.timeline-step.is-active .timeline-title {
+    color: #4f46e5;
+}
+
+/* Pending step */
+
+.timeline-step.is-pending .timeline-title {
+    color: #64748b;
+}
+
+/* Failed / overdue step */
+
+.timeline-step.is-failed .timeline-marker {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.timeline-step.is-failed .timeline-title {
+    color: #dc2626;
+}
+
+/* Mobile */
+
+@media (max-width: 480px) {
+    .order-timeline {
+        padding: 16px;
+    }
+
+    .timeline-step {
+        gap: 12px;
+        padding-bottom: 20px;
+    }
+
+    .timeline-description {
+        font-size: 12px;
+    }
+}
