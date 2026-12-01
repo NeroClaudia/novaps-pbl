@@ -184,11 +184,9 @@ function detail_money(float $amount): string
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="/assets/css/order-detail.css" />
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="login.html"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -201,6 +199,9 @@ function detail_money(float $amount): string
   >
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
     <main class="mx-auto w-[640px] max-w-[calc(100%-2rem)] pt-6 pb-16">
+
+      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
+      
       <section class="rounded-lg border border-slate-200 bg-white p-6">
         <svg
           id="badge"

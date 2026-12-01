@@ -21,12 +21,10 @@ $authPage = 'signup';
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="/assets/css/signup.css" />
     <link rel="stylesheet" href="/assets/css/password-toggle.css">
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js"></script>
     <script src="<?= asset('/assets/js/shared/validation.js') ?>" defer></script>
     <script src="/assets/js/shared/image.js" defer></script>
@@ -34,13 +32,13 @@ $authPage = 'signup';
     <script src="/assets/js/shared/password-toggle.js" defer></script>
   </head>
   <body class="min-h-screen bg-slate-50 text-slate-800">
+
   <?php require __DIR__ . '/../../app/partials/auth-navbar.php'; ?>
+  
     <main class="novaps-signup-page mx-auto mt-9 sm:mt-[60px]">
-      <a
-        href="/index.php"
-        class="mb-7 inline-block text-base text-blue-600 underline underline-offset-4 transition-all duration-150 hover:-translate-x-1 hover:text-blue-700"
-        >&larr; Back to Home</a
-      >
+
+      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
+
       <section class="novaps-signup-card rounded-lg border border-slate-200 bg-white p-6">
         <h1
           class="text-center font-display text-[32px] font-bold leading-[1.3] text-black"
