@@ -3,8 +3,8 @@
 
   const $ = id => document.getElementById(id);
   const csrf = document.querySelector('meta[name="admin-csrf"]')?.content || "";
+  const ps3Body = $("ps3-units-body");
   const ps4Body = $("ps4-units-body");
-  const ps5Body = $("ps5-units-body");
   const message = $("units-message");
   const modal = $("unitModal");
   const form = $("unit-form");
@@ -41,8 +41,8 @@
   }
   
   function render() {
+    ps3Body.replaceChildren();
     ps4Body.replaceChildren();
-    ps5Body.replaceChildren();
 
     $("stat-total").textContent = devices.length;
 
@@ -107,8 +107,8 @@
       }
     }
 
+    renderCategory("PS3", ps3Body);
     renderCategory("PS4", ps4Body);
-    renderCategory("PS5", ps5Body);
 
     message.textContent =
       `${devices.length} perangkat ditemukan.`;
@@ -124,7 +124,7 @@
     }
   }
 
-  function openModal(device = null, category = "PS4") {
+  function openModal(device = null, category = "PS3") {
     previousFocus = document.activeElement;
     editingId = device?.device_id ?? null;
 
@@ -136,7 +136,7 @@
     field("category").value = selectedCategory;
     field("name").value = device?.device_name ?? "";
     field("price").value = device?.price_per_day ??
-      (selectedCategory === "PS4" ? 50000 : 100000);
+      (selectedCategory === "PS3" ? 50000 : 100000);
     field("status").value = device?.status ?? "Available";
 
     $("unitModalTitle").textContent = device
@@ -193,7 +193,7 @@
 
     if (
       !data.device_name ||
-      !["PS4", "PS5"].includes(data.category) ||
+      !["PS3", "PS4"].includes(data.category) ||
       !["Available", "Maintenance"].includes(data.status) ||
       !Number.isInteger(price) ||
       price < 1 ||

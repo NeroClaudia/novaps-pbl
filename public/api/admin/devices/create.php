@@ -22,7 +22,7 @@ try {
         "SELECT pg_advisory_xact_lock(4242, :category_id)"
     );
 
-    $lock->execute(['category_id' => $category === 'PS4' ? 4 : 5]);
+    $lock->execute(['category_id' => $category === 'PS3' ? 3 : 4]);
 
     //Cari nomor tertinggi pada kode inventaris kategori yang sama
     $stmt = $pdo->prepare(
@@ -30,7 +30,7 @@ try {
             MAX(
                 SUBSTRING(
                     serial_number
-                    FROM '^NVPS-PS[45]-([0-9]+)$'
+                    FROM '^NVPS-PS[34]-([0-9]+)$'
                 )::BIGINT
             ),
             0

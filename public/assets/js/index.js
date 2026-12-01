@@ -90,7 +90,7 @@
   let loadingUnits = false;
 
   function renderUnits(devices) {
-    for (const category of ["PS4", "PS5"]) {
+    for (const category of ["PS3", "PS4"]) {
       const key = category.toLowerCase();
 
       const units = devices.filter(

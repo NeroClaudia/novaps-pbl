@@ -98,12 +98,12 @@ SELECT
 
 FROM (
     VALUES
+        ('DEMO0001', 'SN-PS3-001', 2, 'Rented'),
         ('DEMO0001', 'SN-PS4-001', 2, 'Rented'),
-        ('DEMO0001', 'SN-PS5-001', 2, 'Rented'),
-        ('DEMO0002', 'SN-PS4-002', 1, 'Overdue'),
-        ('DEMO0003', 'SN-PS5-002', 2, 'Returned'),
-        ('DEMO0004', 'SN-PS5-002', 1, 'Booked'),
-        ('DEMO0005', 'SN-PS4-002', 2, 'Cancelled')
+        ('DEMO0002', 'SN-PS3-002', 1, 'Overdue'),
+        ('DEMO0003', 'SN-PS4-002', 2, 'Returned'),
+        ('DEMO0004', 'SN-PS4-002', 1, 'Booked'),
+        ('DEMO0005', 'SN-PS3-002', 2, 'Cancelled')
 ) AS sample (
     booking_code,
     serial_number,

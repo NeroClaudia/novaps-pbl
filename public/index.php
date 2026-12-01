@@ -22,7 +22,7 @@ try {
 
 $unitSummary = [];
 
-foreach(['PS4', 'PS5'] as $category) {
+foreach(['PS3', 'PS4'] as $category) {
     $units = array_filter(
         $devices,
         fn(array $device): bool => $device['category'] === $category);
@@ -97,7 +97,7 @@ foreach(['PS4', 'PS5'] as $category) {
 
                 <p class="mb-6 max-w-[720px] text-xl">
                     NovaPS is a PlayStation rental shop that offers
-                    PS4 and PS5 consoles and has a large selection
+                    PS3 and PS4 consoles and has a large selection
                     of games you can play with friends.
                 </p>
 
@@ -345,16 +345,16 @@ foreach(['PS4', 'PS5'] as $category) {
         <div
                 class="mt-1 grid grid-cols-[minmax(0,340px)] items-stretch justify-center gap-7 md:grid-cols-[repeat(2,340px)]"
         >
-            <!-- PS4 -->
+            <!-- PS3 -->
             <article
                     class="flex flex-col rounded-[10px] border border-slate-200 bg-white p-6"
             >
                 <div class="flex justify-between text-[15px]">
-                    <strong class="font-semibold text-black">PS4</strong
-                    ><span data-stock="ps4" style="color: <?= $unitSummary['PS4']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS4']['stock_label']) ?></span>
+                    <strong class="font-semibold text-black">PS3</strong
+                    ><span data-stock="ps3" style="color: <?= $unitSummary['PS3']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS3']['stock_label']) ?></span>
                 </div>
                 <p class="mb-[18px] mt-9 font-display text-[32px] font-bold text-black">
-                    <span data-price="ps4"><?= htmlspecialchars($unitSummary['PS4']['price_label']) ?></span>
+                    <span data-price="ps3"><?= htmlspecialchars($unitSummary['PS3']['price_label']) ?></span>
                     <small class="font-sans text-base font-normal text-slate-500">
                         /day
                     </small>
@@ -387,26 +387,26 @@ foreach(['PS4', 'PS5'] as $category) {
                 </details>
                 <div class="mt-auto pt-6">
                     <a
-                            href="/pages/order-form.php?unit=ps4"
+                            href="/pages/order-form.php?unit=ps3"
                             data-order
-                            data-order-unit="ps4"
+                            data-order-unit="ps3"
                             class="btn btn-indigo w-full py-3"
                     >Choose &amp; Rent</a
                     >
                 </div>
             </article>
 
-            <!-- PS5 -->
+            <!-- PS4 -->
             <article
                     class="flex flex-col rounded-[10px] border border-indigo-500 bg-white p-6"
             >
                 <div class="flex justify-between text-[15px]">
-                    <strong class="font-semibold text-black">PS5</strong
-                    ><span data-stock="ps5" style="color:<?= $unitSummary['PS5']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS5']['stock_label']) ?></span
+                    <strong class="font-semibold text-black">PS4</strong
+                    ><span data-stock="ps4" style="color:<?= $unitSummary['PS4']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS4']['stock_label']) ?></span
                 >
                 </div>
                 <p class="mb-[18px] mt-9 font-display text-[32px] font-bold text-black">
-                    <span data-price="ps5"><?= htmlspecialchars($unitSummary['PS5']['price_label']) ?></span>
+                    <span data-price="ps4"><?= htmlspecialchars($unitSummary['PS4']['price_label']) ?></span>
                     <small class="font-sans text-base font-normal text-slate-500">
                         /day
                     </small>
@@ -438,9 +438,9 @@ foreach(['PS4', 'PS5'] as $category) {
                 </details>
                 <div class="mt-auto pt-6">
                     <a
-                            href="/pages/order-form.php?unit=ps5"
+                            href="/pages/order-form.php?unit=ps4"
                             data-order
-                            data-order-unit="ps5"
+                            data-order-unit="ps4"
                             class="btn btn-indigo w-full py-3"
                     >Choose &amp; Rent</a
                     >

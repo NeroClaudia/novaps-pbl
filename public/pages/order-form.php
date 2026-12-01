@@ -50,8 +50,8 @@ try {
 }
 
 $prices = [
+    'ps3' => null,
     'ps4' => null,
-    'ps5' => null,
 ];
 
 foreach ($devices as $device) {
@@ -77,12 +77,10 @@ foreach ($devices as $device) {
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="/assets/css/order-form.css" />
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -102,11 +100,9 @@ foreach ($devices as $device) {
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
 
     <main class="novaps-order-page mx-auto pt-5 pb-16">
-      <a
-        href="/index.php"
-        class="inline-block text-2xl text-blue-600 underline underline-offset-4 transition-all duration-150 hover:-translate-x-1 hover:text-blue-700"
-        >&larr; Back to Home</a
-      >
+
+      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
+      
       <h1
         class="my-6 text-center font-display text-[32px] font-bold text-black"
       >
@@ -486,9 +482,9 @@ foreach ($devices as $device) {
             <label
               class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
             >
-              <input type="radio" value="ps4" class="sr-only" />
-            <span>PS 4<span class="mx-2 text-slate-300">|</span>
-                <span data-price="ps4"><?= $prices['ps4'] !== null ? 'Rp' . number_format($prices['ps4'], 0, ',', '.') . '/day' : '— /day' ?>
+              <input type="radio" value="ps3" class="sr-only" />
+            <span>PS 3<span class="mx-2 text-slate-300">|</span>
+                <span data-price="ps3"><?= $prices['ps3'] !== null ? 'Rp' . number_format($prices['ps3'], 0, ',', '.') . '/day' : '— /day' ?>
                 </span>
             </span>
               <span data-available class="shrink-0 text-slate-800"></span>
@@ -496,9 +492,9 @@ foreach ($devices as $device) {
             <label
               class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
             >
-              <input type="radio" value="ps5" class="sr-only" />
-            <span>PS 5<span class="mx-2 text-slate-300">|</span>
-                <span data-price="ps5"><?= $prices['ps5'] !== null ? 'Rp' . number_format($prices['ps5'], 0, ',', '.') . '/day' : '— /day' ?></span>
+              <input type="radio" value="ps4" class="sr-only" />
+            <span>PS 4<span class="mx-2 text-slate-300">|</span>
+                <span data-price="ps4"><?= $prices['ps4'] !== null ? 'Rp' . number_format($prices['ps4'], 0, ',', '.') . '/day' : '— /day' ?></span>
             </span>
               <span data-available class="shrink-0 text-slate-800"></span>
             </label>
@@ -520,7 +516,7 @@ foreach ($devices as $device) {
               <option value="6">6 days</option>
               <option value="7">7 days</option>
             </select>
-            <p class="mt-1 text-xs text-slate-500">Select PS4 or PS5 first to choose your rental duration</p>
+            <p class="mt-1 text-xs text-slate-500">Select PS3 or PS4 first to choose your rental duration</p>
           </div>
           <p
             data-block-error

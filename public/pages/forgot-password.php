@@ -132,29 +132,14 @@ function esc(string $value): string
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc($title) ?> - NovaPS</title>
-
-    <link rel="icon"
-          type="image/svg+xml"
-          href="/assets/img/favicon.svg">
-
-    <link rel="preconnect"
-          href="https://fonts.googleapis.com">
-
-    <link rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossorigin>
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
-        rel="stylesheet"
-    >
-
-    <link rel="stylesheet"
-          href="<?= asset('/assets/css/login.css') ?>">
+    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= asset('/assets/css/login.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
 
@@ -170,12 +155,7 @@ function esc(string $value): string
 
 <main class="mx-auto mt-9 w-[340px] max-w-[calc(100%-2rem)] sm:mt-[60px]">
 
-    <a
-        href="<?= esc($backUrl) ?>"
-        class="mb-7 inline-block text-base text-blue-600 underline underline-offset-4"
-    >
-        &larr; <?= esc($backText) ?>
-    </a>
+    <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
 
     <section class="rounded-lg border border-slate-200 bg-white p-6">
 

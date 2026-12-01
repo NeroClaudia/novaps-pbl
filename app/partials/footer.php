@@ -6,7 +6,7 @@
         <div class="max-w-[350px] leading-tight">
             <h4 class="mb-2 font-semibold text-white">NovaPS</h4>
             <p>
-                PlayStation rental shop that offers PS4 and PS5 consoles and has a
+                PlayStation rental shop that offers PS3 and PS4 consoles and has a
                 large selection of games you can play with friends.
             </p>
         </div>

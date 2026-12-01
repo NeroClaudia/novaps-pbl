@@ -285,8 +285,8 @@ function loadIdentityPreview() {
   );
 
   const prices = {
-    ps4: Number(initialData.prices.ps4),
-    ps5: Number(initialData.prices.ps5)
+    ps3: Number(initialData.prices.ps3),
+    ps4: Number(initialData.prices.ps4)
   }
 
   function refresh() {
@@ -539,7 +539,7 @@ function loadIdentityPreview() {
       location.search
   ).get("unit");
 
-  if (wanted === "ps4" || wanted === "ps5") {
+  if (wanted === "ps3" || wanted === "ps4") {
     const radio = first.querySelector(
         `input[value="${wanted}"]`
     );
@@ -586,7 +586,7 @@ async function updateAvailability() {
             }
         }
 
-        for (const category of ["PS4", "PS5"]) {
+        for (const category of ["PS3", "PS4"]) {
             const params = new URLSearchParams({
                 start_time: startTime,
                 duration_days: String(days),

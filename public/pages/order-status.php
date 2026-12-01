@@ -99,6 +99,7 @@ $tabs = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/order-status.css">
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <style>
@@ -122,10 +123,7 @@ $tabs = [
     <section class="bg-white">
         <div class="wrap pt-5">
 
-            <a href="/index.php"
-               class="inline-block text-2xl text-blue-600 underline underline-offset-4">
-                &larr; Back to home
-            </a>
+            <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
 
             <h1 class="mt-4 mb-5 font-display text-[32px] font-bold text-black">
                 Order Status

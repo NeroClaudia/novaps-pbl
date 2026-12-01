@@ -44,8 +44,8 @@ if ($durationDays === false) {
 
 $category = $_GET['category'] ?? null;
 
-if ($category !== null && (!is_string($category) || !in_array($category, ['PS4', 'PS5'], true))) {
-    json_error('VALIDATION_ERROR', 'category harus PS4 atau PS5', 422);
+if ($category !== null && (!is_string($category) || !in_array($category, ['PS3', 'PS4'], true))) {
+    json_error('VALIDATION_ERROR', 'category harus PS3 atau PS4', 422);
 }
 
 $durationHours = $durationDays * 24;

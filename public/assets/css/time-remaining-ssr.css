@@ -569,3 +569,98 @@
     max-height: 260px;
   }
 }
+
+/* ========================================
+   Rental Progress Bar
+   ======================================== */
+
+.rental-progress {
+    margin-top: 18px;
+    padding: 14px 16px;
+
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.rental-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin-bottom: 10px;
+
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rental-progress-percent {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.rental-progress-track {
+    width: 100%;
+    height: 9px;
+
+    overflow: hidden;
+    background: #e2e8f0;
+    border-radius: 999px;
+}
+
+.rental-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+
+    transition:
+        width 300ms linear,
+        background-color 200ms ease;
+}
+
+.rental-progress-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+
+    margin-top: 9px;
+
+    color: #64748b;
+    font-size: 12px;
+}
+
+.rental-progress.is-overdue {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.rental-progress.is-overdue .rental-progress-track {
+    background: #fee2e2;
+}
+
+.rental-progress.is-overdue [data-progress-message] {
+    color: #dc2626;
+}
+
+@media (max-width: 480px) {
+    .rental-progress {
+        padding: 12px;
+    }
+
+    .rental-progress-header {
+        font-size: 12px;
+    }
+
+    .rental-progress-footer {
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rental-progress-fill {
+        transition: none;
+    }
+}

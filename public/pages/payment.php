@@ -77,6 +77,7 @@ function payment_money(float $amount): string
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="/assets/css/payment.css" />
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -91,11 +92,9 @@ function payment_money(float $amount): string
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
 
     <main class="mx-auto w-[896px] max-w-[calc(100%-2rem)] pt-5 pb-16">
-      <a
-        href="/index.php"
-        class="inline-block text-2xl text-blue-600 underline underline-offset-4 transition-all duration-150 hover:-translate-x-1 hover:text-blue-700"
-        >&larr; Back to Home</a
-      >
+
+      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
+      
       <h1
         class="my-6 text-center font-display text-[32px] font-bold text-black"
       >

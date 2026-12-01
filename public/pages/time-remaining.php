@@ -144,6 +144,7 @@ $tabs = [
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/time-remaining.css">
     <link rel="stylesheet" href="<?= asset('/assets/css/time-remaining-ssr.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -164,12 +165,7 @@ $tabs = [
 <section class="bg-white">
     <div class="wrap pt-5">
 
-        <a
-            href="/index.php"
-            class="inline-block text-2xl text-blue-600 underline underline-offset-4"
-        >
-            &larr; Back to home
-        </a>
+        <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
 
         <h1
             class="mt-4 mb-5 font-display text-[32px] font-bold text-black"
@@ -219,6 +215,10 @@ $tabs = [
                 $rental['end_timestamp'] - $serverTimestamp
             );
 
+            $totalSeconds = (int) $rental['duration_days'] * 86400;
+
+            $remainingPercent = $totalSeconds > 0 ? max(0, min(100, ($remaining / $totalSeconds) * 100)) : 0;
+
             $overdue = !$returned &&
                 ($status === 'Overdue' || $remaining === 0);
 
@@ -237,6 +237,7 @@ $tabs = [
                 data-rental-card
                 data-status="<?= rental_escape($status) ?>"
                 data-end="<?= (int) $rental['end_timestamp'] ?>"
+                data-duration="<?= $totalSeconds ?>"
                 class="rounded-lg border border-slate-200 bg-white p-6"
             >
                 <div
@@ -331,6 +332,60 @@ $tabs = [
                         <?php endif; ?>
                     </div>
                 </div>
+
+                <?php if (!$returned): ?>
+                    <div
+                        class="rental-progress <?= $overdue ? 'is-overdue' : '' ?>"
+                        data-rental-progress
+                    >
+                        <div class="rental-progress-header">
+
+                            <span>Rental Time Remaining</span>
+
+                            <span
+                                data-progress-percent
+                                class="rental-progress-percent"
+                                style="color: <?= $initialColor ?>;"
+                            >
+                                <?= $overdue ? 0 : (int) ceil($remainingPercent) ?>%
+                            </span>
+
+                        </div>
+
+                        <div
+                            class="rental-progress-track"
+                            data-progress-track
+                            role="progressbar"
+                            aria-label="Rental time remaining"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="<?= $overdue ? 0 : (int) ceil($remainingPercent) ?>"
+                        >
+                            <div
+                                class="rental-progress-fill"
+                                data-progress-fill
+                                style="
+                                    width: <?= $overdue ? 0 : round($remainingPercent, 4) ?>%;
+                                    background-color: <?= $initialColor ?>;"
+                            ></div>
+                        </div>
+
+                        <div class="rental-progress-footer">
+
+                            <span data-progress-message>
+                                <?= $overdue
+                                    ? 'Return deadline exceeded'
+                                    : 'Rental in progress' ?>
+                            </span>
+
+                            <span>
+                                <?= (int) $rental['duration_days'] ?> day(s) total
+                            </span>
+
+                        </div>
+                    </div>
+
+                <?php endif; ?>
 
                 <div class="mt-3 flex flex-wrap justify-end gap-2">
 

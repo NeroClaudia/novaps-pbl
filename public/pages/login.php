@@ -27,19 +27,20 @@ $authPage = 'login';
     />
     <link rel="stylesheet" href="/assets/css/login.css" />
     <link rel="stylesheet" href="/assets/css/password-toggle.css">
+    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
     <script src="/assets/js/shared/session.js"></script>
     <script src="/assets/js/shared/validation.js" defer></script>
     <script src="<?= asset('/assets/js/login.js') ?>" defer></script>
     <script src="/assets/js/shared/password-toggle.js" defer></script>
   </head>
   <body class="min-h-screen bg-slate-50 text-slate-800">
+
     <?php require __DIR__ . '/../../app/partials/auth-navbar.php'; ?>
+    
     <main class="mx-auto mt-9 w-[340px] max-w-[calc(100%-2rem)] sm:mt-[60px]">
-      <a
-        href="/index.php"
-        class="mb-7 inline-block text-base text-blue-600 underline underline-offset-4 transition-all duration-150 hover:-translate-x-1 hover:text-blue-700"
-        >&larr; Back to Home</a
-      >
+
+      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
+      
       <section class="rounded-lg border border-slate-200 bg-white p-6">
         <h1
           class="text-center font-display text-[32px] font-bold leading-[1.3] text-black"
