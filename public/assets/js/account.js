@@ -21,6 +21,12 @@
   const preview = upload.querySelector("img");
   const identityStatus = document.getElementById("identity-status");
 
+  const identityBadge = document.getElementById("identity-badge");
+  const identityEditButton = document.getElementById("edit-identity");
+
+  const displayName = document.getElementById("profile-display-name");
+  const avatar = document.getElementById("profile-avatar");
+
   const fields = {
     full_name: document.getElementById("fullname"),
     phone: document.getElementById("phone"),
@@ -72,6 +78,40 @@
     }
   }
 
+  function setIdentityBadge(state, label) {
+    identityBadge.className = `identity-badge is-${state}`;
+    identityBadge.textContent = label;
+  }
+
+  function renderIdentityStatus() {
+      if (!profile.identity_doc_uploaded) {
+
+          setIdentityBadge("missing", "Not Uploaded");
+
+          identityStatus.textContent =
+              "Identity document not uploaded.";
+
+      } else if (profile.identity_doc_verified) {
+
+          setIdentityBadge("verified", "Verified");
+
+          identityStatus.textContent =
+              "Your identity document has been verified.";
+
+      } else {
+
+          setIdentityBadge("pending", "Pending Verification");
+
+          identityStatus.textContent =
+              "Identity document pending admin verification.";
+      }
+
+      identityEditButton.textContent =
+          profile.identity_doc_uploaded
+              ? "Replace ID Card"
+              : "Upload ID Card";
+  }
+  
   function render() {
     if (!profile) return;
 
@@ -85,20 +125,19 @@
 
     revokePreview();
 
-    if (profile.identity_doc_uploaded) {
-      displayImage(`${PROFILE_URL}?image=1&t=${Date.now()}`);
-    } else {
-      displayImage("");
-    }
+    renderIdentityStatus();
 
-    if (!profile.identity_doc_uploaded) {
-      identityStatus.textContent = "Identity document not uploaded.";
-    } else if (profile.identity_doc_verified) {
-      identityStatus.textContent = "Identity document verified.";
-    } else {
-      identityStatus.textContent =
-        "Identity document pending admin verification.";
-    }
+    const name = profile.full_name || "NovaPS Customer";
+
+    displayName.textContent = name;
+
+    avatar.textContent = name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => Array.from(part)[0] || "")
+      .join("")
+      .toUpperCase() || "NP";
 
     // Menyelaraskan data yang masih dipakai UI frontend lama.
     const displayProfile = {
@@ -116,28 +155,38 @@
     );
   }
 
-  function setEditing(value) {
+function setEditing(value, target = "profile") {
     editing = value;
 
     Object.values(fields).forEach(input => {
-      input.readOnly = !editing;
+        input.readOnly = !editing;
     });
 
     fileInput.disabled = !editing;
     typeInput.disabled = !editing;
 
     editButton.hidden = editing;
-    actions.hidden = !editing;
+    identityEditButton.hidden = editing;
 
+    actions.hidden = !editing;
     banner.hidden = !editing;
+
     banner.textContent = editing
-      ? "You can edit your account information below."
-      : "";
+        ? "You can edit your profile and identity document."
+        : "";
+
+    form.querySelectorAll("[data-field]").forEach(field => {
+        field.toggleAttribute("data-editing", editing);
+    });
 
     if (editing) {
-      fields.full_name.focus();
+        if (target === "identity") {
+            typeInput.focus();
+        } else {
+            fields.full_name.focus();
+        }
     }
-  }
+}
 
   async function loadProfile() {
     try {
@@ -178,7 +227,15 @@
     setEditing(true);
   });
 
+  identityEditButton.addEventListener("click", () => {
+    if (!profile || saveButton.disabled) return;
+
+    setEditing(true, "identity");
+  });
+
   cancelButton.addEventListener("click", () => {
+    if (saveButton.disabled) return;
+
     setEditing(false);
     render();
   });
@@ -193,35 +250,55 @@
   });
 
   fileInput.addEventListener("change", () => {
-    const file = fileInput.files[0];
+      const file = fileInput.files[0];
 
-    revokePreview();
+      revokePreview();
 
-    if (!file) {
-      render();
-      return;
-    }
+      function restoreIdentityPreview() {
+          displayImage(
+              profile.identity_doc_uploaded
+                  ? `${PROFILE_URL}?image=1&t=${Date.now()}`
+                  : ""
+          );
 
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      notify("Only JPG and PNG files are accepted.");
-      fileInput.value = "";
-      return;
-    }
+          renderIdentityStatus();
+      }
 
-    if (file.size > 2 * 1024 * 1024) {
-      notify("Image must not exceed 2 MB.");
-      fileInput.value = "";
-      return;
-    }
+      if (!file) {
+          restoreIdentityPreview();
+          return;
+      }
 
-    previewUrl = URL.createObjectURL(file);
-    displayImage(previewUrl);
+      if (!["image/jpeg", "image/png"].includes(file.type)) {
+          notify("Only JPG and PNG files are accepted.");
+          fileInput.value = "";
+
+          restoreIdentityPreview();
+          return;
+      }
+
+      if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+          notify("Please choose a valid image of maximum 2 MB.");
+          fileInput.value = "";
+
+          restoreIdentityPreview();
+          return;
+      }
+
+      previewUrl = URL.createObjectURL(file);
+
+      displayImage(previewUrl);
+
+      setIdentityBadge("unsaved", "Unsaved Changes");
+
+      identityStatus.textContent =
+          "Save your changes to upload the new identity document.";
   });
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!editing || !profile) return;
+    if (!editing || !profile || saveButton.disabled) return;
 
     const name = fields.full_name.value.trim();
     const phone = fields.phone.value.trim();
@@ -263,6 +340,7 @@
     }
 
     saveButton.disabled = true;
+    cancelButton.disabled = true;
     saveButton.textContent = "Saving...";
 
     try {
@@ -290,6 +368,7 @@
 
     } finally {
       saveButton.disabled = false;
+      cancelButton.disabled = false;
       saveButton.textContent = "Save Changes";
     }
   });

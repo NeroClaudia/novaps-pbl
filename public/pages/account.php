@@ -19,321 +19,656 @@ try {
         header('Location: /pages/login.php');
         exit;
     }
+
 } catch (PDOException $e) {
     error_log('Account Page Error: ' . $e->getMessage());
     http_response_code(500);
     exit('Unable to load your profile. Please try again later.');
 }
 
+/* ---------- Profile presentation ---------- */
+
+$identityState = match (true) {
+    !$profile['identity_doc_uploaded'] => 'missing',
+    $profile['identity_doc_verified'] => 'verified',
+    default => 'pending'
+};
+
+$identityLabel = match ($identityState) {
+    'verified' => 'Verified',
+    'pending' => 'Pending Verification',
+    default => 'Not Uploaded'
+};
+
+$nameParts = preg_split(
+    '/\s+/u',
+    trim($profile['full_name'] ?? ''),
+    -1,
+    PREG_SPLIT_NO_EMPTY
+) ?: [];
+
+$initials = '';
+
+foreach (array_slice($nameParts, 0, 2) as $part) {
+    $initials .= mb_strtoupper(
+        mb_substr($part, 0, 1)
+    );
+}
+
+$initials = $initials ?: 'NP';
+
 ?>
 
 <!doctype html>
 <html lang="en">
-  <head>
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+
     <title>My Profile - NovaPS</title>
+
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
-    <link rel="stylesheet" href="/assets/css/account.css" />
+
+    <link rel="stylesheet" href="<?= asset('/assets/css/account.css') ?>" />
     <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
+
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
-    
+
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
     <script src="/assets/js/shared/validation.js" defer></script>
     <script src="/assets/js/shared/image.js" defer></script>
     <script src="/assets/js/shared/orders.js" defer></script>
     <script src="/assets/js/shared/rental-alerts.js" defer></script>
     <script src="<?= asset('/assets/js/account.js') ?>" defer></script>
-  </head>
-  <body
+</head>
+
+<body
     class="min-h-screen bg-slate-50 text-slate-800"
     data-logout-redirect="/index.php"
-  >
+>
+
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
 
     <main class="mx-auto w-[640px] max-w-[calc(100%-2rem)] pt-5 pb-16">
 
-      <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
-      
-      <h1
-        class="my-6 text-center font-display text-[32px] font-bold text-black"
-      >
-        My Profile
-      </h1>
+        <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
 
-      <!-- Account data: one field is editable at a time -->
-      <section
-        id="account-card"
-        class="rounded-lg border border-slate-200 bg-white p-6"
-      >
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="font-display text-base font-bold text-black">
-          Account Data
-        </h2>
-
-        <button
-          type="button"
-          id="edit-profile"
-          class="btn btn-edit px-4 py-2"
+        <h1
+            class="my-6 text-center font-display text-[32px] font-bold text-black"
         >
-          Edit Profile
-        </button>
-      </div>
-        <p
-          id="edit-banner"
-          role="status"
-          hidden
-          class="mt-3 rounded-md bg-blue-100 px-3 py-2 text-center text-sm text-blue-950"
-        ></p>
-        <form id="profile-form" method="post" enctype="multipart/form-data" novalidate class="mt-3">
-          <div data-field="fullname" class="group/field mb-2.5">
-            <div class="mb-0.5 flex items-center justify-between">
-              <label for="fullname" class="text-base">Full Name</label>
-            </div>
-            <input
-              type="text"
-              id="fullname"
-              name="fullname"
-              autocomplete="name"
-              data-validate="required"
-              readonly
-              placeholder="Not set yet"
-              class="field-input"
-              value="<?= htmlspecialchars($profile['full_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
-          <div data-field="phone" class="group/field mb-2.5">
-            <div class="mb-0.5 flex items-center justify-between">
-              <label for="phone" class="text-base">Phone Number (WA)</label>
-            </div>
-            <input
-              type="tel"
-              id="phone"
-              name="phone"
-              autocomplete="tel"
-              data-validate="phone"
-              readonly
-              placeholder="Not set yet"
-              class="field-input"
-              value="<?= htmlspecialchars($profile['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
-          <div data-field="email" class="group/field mb-2.5">
-            <div class="mb-0.5 flex items-center justify-between">
-              <label for="email" class="text-base">Email</label>
-            </div>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              autocomplete="email"
-              data-validate="email"
-              readonly
-              placeholder="Not set yet"
-              class="field-input"
-              value="<?= htmlspecialchars($profile['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
-          <div data-field="address" class="group/field mb-2.5">
-            <div class="mb-0.5 flex items-center justify-between">
-              <label for="address" class="text-base">Address</label>
-            </div>
-            <input
-              type="text"
-              id="address"
-              name="address"
-              autocomplete="street-address"
-              data-validate="required"
-              readonly
-              placeholder="Not set yet"
-              class="field-input"
-              value="<?= htmlspecialchars($profile['address'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
-          <div data-field="idcard" class="group/field mb-2.5">
-            <div class="mb-0.5 flex items-center justify-between">
-              <label for="idcard" class="text-base">ID Card</label>
-            </div>
-            <label
-              for="identity_doc_type"
-              class="mb-1 block text-sm font-medium"
-            >
-              Identity Document Type
-            </label>
-            <select
-              id="identity_doc_type"
-              name="identity_doc_type"
-              disabled
-              class="field-input mb-3 h-10 w-full"
-            >
-            <option value="Select document type"></option>
-            <?php foreach (['KTP', 'SIM', 'KTM', 'Kartu Pelajar'] as $type): ?>
-                <option value="<?= htmlspecialchars($type) ?>" <?= $profile['identity_doc_type'] === $type ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($type) ?>
-                </option>
-            <?php endforeach; ?>
-            </select>
-            <label
-              for="idcard"
-              data-upload
-              class="group/upload relative grid h-16 cursor-default place-items-center overflow-hidden rounded-md border-[1.5px] border-dashed border-slate-300 bg-slate-100 text-slate-400 transition-all duration-150 group-data-[editing]/field:cursor-pointer group-data-[editing]/field:bg-slate-50 group-data-[editing]/field:hover:border-indigo-500 group-data-[editing]/field:hover:bg-indigo-50 group-data-[editing]/field:hover:text-indigo-500 group-data-[editing]/field:focus-within:ring-[3px] group-data-[editing]/field:focus-within:ring-indigo-500/20 group-data-[invalid]/field:border-red-600 data-[has-image]:h-40"
-            >
-              <svg
-                class="group-data-[has-image]/upload:hidden"
-                width="28"
-                height="28"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+            My Profile
+        </h1>
+
+        <!-- Profile Overview -->
+
+        <section class="profile-overview">
+
+            <div
+                id="profile-avatar"
+                class="profile-avatar"
                 aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <circle cx="9" cy="10" r="1.5" />
-                <path d="m21 16-5-5-9 9" />
-              </svg>
-              <img
-                id="idcard-preview"
-                alt="ID card preview"
-                class="hidden h-full w-full object-contain"
-              />
-              <input
-                type="file"
-                id="idcard"
-                name="idcard"
-                accept="image/jpeg,image/png"
-                disabled
-                class="absolute inset-0 cursor-pointer opacity-0"
-              />
-            <p id="identity-status" class="mt-2 text-xs text-slate-500">
-                <?php if (!$profile['identity_doc_uploaded']): ?>
-                    Identity document not uploaded
-                <?php elseif ($profile['identity_doc_uploaded']): ?>
-                    Identity document verified
-                <?php else: ?>
-                    Identity document pending admin verification
-                <?php endif; ?>
-            </p>
-            </label>
-            <p
-              class="mt-0.5 hidden text-[10px] text-slate-400 group-data-[editing]/field:block"
             >
-              Put your ID Card here
-            </p>
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
-          </div>
+                <?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+
+            <div class="profile-overview-content">
+
+                <h2 id="profile-display-name">
+                    <?= htmlspecialchars(
+                        $profile['full_name'] ?? '',
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>
+                </h2>
+
+                <p>NovaPS Customer</p>
+
+            </div>
+
+        </section>
+
+        <!-- Profile Form -->
+
+        <form
+            id="profile-form"
+            method="post"
+            enctype="multipart/form-data"
+            novalidate
+            class="profile-form"
+        >
+
+            <!-- Personal Information -->
+
+            <section
+                id="account-card"
+                class="profile-card"
+            >
+
+                <div class="profile-card-header">
+
+                    <div>
+                        <h2>Personal Information</h2>
+                        <p>Manage your personal details.</p>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="edit-profile"
+                        class="btn btn-edit"
+                    >
+                        Edit Profile
+                    </button>
+
+                </div>
+
+                <p
+                    id="edit-banner"
+                    role="status"
+                    class="profile-edit-banner"
+                    hidden
+                ></p>
+
+                <div class="profile-fields">
+
+                    <!-- Full Name -->
+
+                    <div data-field="fullname" class="group/field mb-2.5">
+
+                        <div class="mb-0.5 flex items-center justify-between">
+
+                            <label for="fullname" class="text-base">
+                                Full Name
+                            </label>
+
+                        </div>
+
+                        <input
+                            type="text"
+                            id="fullname"
+                            name="fullname"
+                            autocomplete="name"
+                            data-validate="required"
+                            readonly
+                            placeholder="Not set yet"
+                            class="field-input"
+                            value="<?= htmlspecialchars(
+                                $profile['full_name'] ?? '',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        />
+
+                        <p
+                            data-error
+                            role="alert"
+                            class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+                        ></p>
+
+                    </div>
+
+                    <!-- Phone Number -->
+
+                    <div data-field="phone" class="group/field mb-2.5">
+
+                        <div class="mb-0.5 flex items-center justify-between">
+
+                            <label for="phone" class="text-base">
+                                Phone Number (WA)
+                            </label>
+
+                        </div>
+
+                        <input
+                            type="tel"
+                            id="phone"
+                            name="phone"
+                            autocomplete="tel"
+                            data-validate="phone"
+                            readonly
+                            placeholder="Not set yet"
+                            class="field-input"
+                            value="<?= htmlspecialchars(
+                                $profile['phone'] ?? '',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        />
+
+                        <p
+                            data-error
+                            role="alert"
+                            class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+                        ></p>
+
+                    </div>
+
+                    <!-- Email -->
+
+                    <div data-field="email" class="group/field mb-2.5">
+
+                        <div class="mb-0.5 flex items-center justify-between">
+
+                            <label for="email" class="text-base">
+                                Email
+                            </label>
+
+                        </div>
+
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            autocomplete="email"
+                            data-validate="email"
+                            readonly
+                            placeholder="Not set yet"
+                            class="field-input"
+                            value="<?= htmlspecialchars(
+                                $profile['email'] ?? '',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        />
+
+                        <p
+                            data-error
+                            role="alert"
+                            class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+                        ></p>
+
+                    </div>
+
+                    <!-- Address -->
+
+                    <div data-field="address" class="group/field mb-2.5">
+
+                        <div class="mb-0.5 flex items-center justify-between">
+
+                            <label for="address" class="text-base">
+                                Address
+                            </label>
+
+                        </div>
+
+                        <input
+                            type="text"
+                            id="address"
+                            name="address"
+                            autocomplete="street-address"
+                            data-validate="required"
+                            readonly
+                            placeholder="Not set yet"
+                            class="field-input"
+                            value="<?= htmlspecialchars(
+                                $profile['address'] ?? '',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        />
+
+                        <p
+                            data-error
+                            role="alert"
+                            class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+                        ></p>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- Identity Verification -->
+
+            <section class="profile-card">
+
+                <div class="profile-card-header">
+
+                    <div>
+                        <h2>Identity Verification</h2>
+                        <p>Manage your identity document.</p>
+                    </div>
+
+                </div>
+
+                <!-- Identity Status Badge -->
+
+                <span
+                    id="identity-badge"
+                    class="identity-badge is-<?= htmlspecialchars(
+                        $identityState,
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>"
+                >
+                    <?= htmlspecialchars(
+                        $identityLabel,
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>
+                </span>
+
+                <!-- Identity Document -->
+
+                <div data-field="idcard" class="group/field mb-2.5">
+
+                    <label
+                        for="identity_doc_type"
+                        class="mb-1 block text-sm font-medium"
+                    >
+                        Identity Document Type
+                    </label>
+
+                    <select
+                        id="identity_doc_type"
+                        name="identity_doc_type"
+                        disabled
+                        class="field-input mb-3 h-10 w-full"
+                    >
+
+                        <option value="">
+                            Select Document Type
+                        </option>
+
+                        <?php foreach (['KTP', 'SIM', 'KTM', 'Kartu Pelajar'] as $type): ?>
+
+                            <option
+                                value="<?= htmlspecialchars(
+                                    $type,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                                <?= $profile['identity_doc_type'] === $type
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+                                <?= htmlspecialchars(
+                                    $type,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                    <!-- ID Card Upload -->
+
+                    <div class="mb-0.5 flex items-center justify-between">
+
+                        <label for="idcard" class="text-base">
+                            ID Card
+                        </label>
+
+                    </div>
+
+                    <label
+                        for="idcard"
+                        data-upload
+                        class="group/upload relative grid h-16 cursor-default place-items-center overflow-hidden rounded-md border-[1.5px] border-dashed border-slate-300 bg-slate-100 text-slate-400 transition-all duration-150 group-data-[editing]/field:cursor-pointer group-data-[editing]/field:bg-slate-50 group-data-[editing]/field:hover:border-indigo-500 group-data-[editing]/field:hover:bg-indigo-50 group-data-[editing]/field:hover:text-indigo-500 group-data-[editing]/field:focus-within:ring-[3px] group-data-[editing]/field:focus-within:ring-indigo-500/20 group-data-[invalid]/field:border-red-600 data-[has-image]:h-40"
+                    >
+
+                        <svg
+                            class="group-data-[has-image]/upload:hidden"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect
+                                x="3"
+                                y="4"
+                                width="18"
+                                height="16"
+                                rx="2"
+                            />
+                            <circle cx="9" cy="10" r="1.5" />
+                            <path d="m21 16-5-5-9 9" />
+                        </svg>
+
+                        <img
+                            id="idcard-preview"
+                            alt="ID card preview"
+                            class="hidden h-full w-full object-contain"
+                        />
+
+                        <input
+                            type="file"
+                            id="idcard"
+                            name="idcard"
+                            accept="image/jpeg,image/png"
+                            disabled
+                            class="absolute inset-0 cursor-pointer opacity-0"
+                        />
+
+                    </label>
+
+                    <!-- Upload Hint -->
+
+                    <p
+                        class="mt-0.5 hidden text-[10px] text-slate-400 group-data-[editing]/field:block"
+                    >
+                        Upload your ID card in JPG or PNG format, maximum 2 MB.
+                    </p>
+
+                    <!-- Identity Status Description -->
+
+                    <p
+                        id="identity-status"
+                        class="profile-identity-status"
+                    >
+
+                        <?php if (!$profile['identity_doc_uploaded']): ?>
+
+                            Identity document not uploaded.
+
+                        <?php elseif ($profile['identity_doc_verified']): ?>
+
+                            Your identity document has been verified.
+
+                        <?php else: ?>
+
+                            Identity document pending admin verification.
+
+                        <?php endif; ?>
+
+                    </p>
+
+                    <p
+                        data-error
+                        role="alert"
+                        class="mt-0.5 text-[11px] text-red-600 empty:hidden"
+                    ></p>
+
+                </div>
+
+                <!-- Edit Identity Button -->
+
+                <button
+                    type="button"
+                    id="edit-identity"
+                    class="btn btn-edit profile-identity-button"
+                >
+                    <?= $profile['identity_doc_uploaded']
+                        ? 'Replace ID Card'
+                        : 'Upload ID Card' ?>
+                </button>
+
+            </section>
+
+            <!-- Form Actions -->
+
+            <div
+                id="account-actions"
+                class="profile-actions"
+                hidden
+            >
+
+                <button
+                    type="button"
+                    id="cancel-field"
+                    class="btn profile-cancel-button"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="submit"
+                    form="profile-form"
+                    class="btn btn-indigo"
+                >
+                    Save Changes
+                </button>
+
+            </div>
+
         </form>
-      </section>
-      <div
-        id="account-actions"
-        hidden
-        class="mt-6 flex items-center justify-between"
-      >
-        <button
-          type="button"
-          id="cancel-field"
-          class="btn border-2 border-slate-800 bg-white px-[25px] py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-800 hover:text-white"
+
+        <!-- Account Security -->
+
+        <section
+            id="password-view"
+            class="profile-card profile-security"
         >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          form="profile-form"
-          class="btn btn-indigo px-6 py-2.5 text-base font-semibold"
-        >
-          Save Changes
-        </button>
-      </div>
 
-      <!-- Password -->
-      <section
-          id="password-view"
-          class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
-      >
-          <div class="flex items-start justify-between">
+            <div class="profile-card-header">
 
-              <h2 class="font-display text-base font-bold text-black">
-                  Password
-              </h2>
+                <div>
+                    <h2>Account Security</h2>
+                    <p>Keep your account protected.</p>
+                </div>
 
-              <a
-                  href="/pages/forgot-password.php"
-                  class="btn btn-edit"
-              >
-                  Change Password
-              </a>
+            </div>
 
-          </div>
+            <!-- Password -->
 
-          <p class="mt-1 tracking-widest"
-            aria-label="Hidden password">
-              **********
-          </p>
-      </section>
+            <div class="profile-security-row">
 
-      <!-- Recovery PIN -->
-      <section
-          class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
-      >
-          <div class="flex items-start justify-between">
+                <div class="profile-security-icon">
 
-              <h2 class="font-display text-base font-bold text-black">
-                  Recovery PIN
-              </h2>
+                    <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
 
-              <a
-                  href="/pages/forgot-password.php?mode=pin"
-                  class="btn btn-edit"
-              >
-                  Manage PIN
-              </a>
+                        <rect
+                            x="4"
+                            y="11"
+                            width="16"
+                            height="10"
+                            rx="2"
+                        />
 
-          </div>
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
 
-          <p class="mt-1 text-sm text-slate-500">
-              Create or change your recovery PIN to recover
-              access to your account.
-          </p>
-      </section>
+                    </svg>
+
+                </div>
+
+                <div class="profile-security-info">
+
+                    <h3>Password</h3>
+
+                    <p
+                        class="tracking-widest"
+                        aria-label="Hidden password"
+                    >
+                        ••••••••••
+                    </p>
+
+                </div>
+
+                <a
+                    href="/pages/forgot-password.php"
+                    class="btn btn-edit"
+                >
+                    Change Password
+                </a>
+
+            </div>
+
+            <!-- Recovery PIN -->
+
+            <div class="profile-security-row">
+
+                <div class="profile-security-icon">
+
+                    <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+
+                        <circle cx="8" cy="15" r="5"/>
+
+                        <path d="m11.5 11.5 9-9"/>
+                        <path d="m16 7 3 3"/>
+                        <path d="m18 5 3 3"/>
+
+                    </svg>
+
+                </div>
+
+                <div class="profile-security-info">
+
+                    <h3>Recovery PIN</h3>
+
+                    <p>
+                        Recover access to your account.
+                    </p>
+
+                </div>
+
+                <a
+                    href="/pages/forgot-password.php?mode=pin"
+                    class="btn btn-edit"
+                >
+                    Manage PIN
+                </a>
+
+            </div>
+
+        </section>
+
     </main>
 
+    <!-- Toast Notification -->
+
     <div
-      id="toast"
-      role="status"
-      aria-live="polite"
-      class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white opacity-0 shadow-lg transition-all duration-300 data-[open]:translate-y-0 data-[open]:opacity-100"
+        id="toast"
+        role="status"
+        aria-live="polite"
+        class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white opacity-0 shadow-lg transition-all duration-300 data-[open]:translate-y-0 data-[open]:opacity-100"
     ></div>
+
+    <!-- Initial SSR Profile Data -->
+
     <script type="application/json" id="initial-profile">
         <?= json_encode(
             $profile,
@@ -344,5 +679,6 @@ try {
             JSON_INVALID_UTF8_SUBSTITUTE
         ) ?>
     </script>
-  </body>
+
+</body>
 </html>
