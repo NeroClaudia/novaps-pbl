@@ -95,7 +95,7 @@ if ($allReturned) {
         $returnedAt = new DateTimeImmutable($item['returned_at']);
 
         if ($lastReturnedAt === null || $returnedAt > $lastReturnedAt) {
-            $allReturned = $returnedAt;
+            $lastReturnedAt = $returnedAt;
         }
 
     }

@@ -76,6 +76,8 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
             u.full_name,
             p.payment_method,
             p.payment_status,
+            p.payment_verified_at,
+            (p.payment_proof_url IS NOT NULL AND p.payment_proof_url <> '') AS proof_uploaded,
             to_char(
                 p.payment_expires_at,
                 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'
@@ -198,8 +200,6 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
             b.cancel_reason,
             p.payment_method,
             p.payment_status,
-            p.payment_verified_at,
-            (p.payment_proof_url IS NOT NULL AND p.payment_proof_url <> '') AS proof_uploaded,
             p.payment_expires_at,
             p.payment_proof_url,
             COALESCE(

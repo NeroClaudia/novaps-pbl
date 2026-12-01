@@ -119,6 +119,88 @@
         }
     }
 
+    function updateProgress(card) {
+    const progress = card.querySelector(
+        "[data-rental-progress]"
+    );
+
+    if (!progress) return;
+
+    const fill = progress.querySelector(
+        "[data-progress-fill]"
+    );
+
+    const percentLabel = progress.querySelector(
+        "[data-progress-percent]"
+    );
+
+    const track = progress.querySelector(
+        "[data-progress-track]"
+    );
+
+    const message = progress.querySelector(
+        "[data-progress-message]"
+    );
+
+    if (!fill || !percentLabel || !track || !message) {
+        return;
+    }
+
+    const duration = Number(card.dataset.duration);
+
+    if (!Number.isFinite(duration) || duration <= 0) {
+        return;
+    }
+
+    const state = getStatus(card);
+
+    const remaining = state === "overdue"
+        ? 0
+        : Math.max(0, getRemaining(card));
+
+    const percentage = Math.min(
+        100,
+        Math.max(0, (remaining / duration) * 100)
+    );
+
+    const displayPercent = Math.ceil(percentage);
+
+    let color = "#16a34a";
+    let description = "Rental in progress";
+
+    if (state === "overdue") {
+        color = "#dc2626";
+        description = "Return deadline exceeded";
+
+    } else if (state === "1-hour") {
+        color = "#f97316";
+        description = "Less than 1 hour remaining";
+
+    } else if (state === "4-hours") {
+        color = "#d97706";
+        description = "Rental ending soon";
+    }
+
+    fill.style.width = `${percentage}%`;
+    fill.style.backgroundColor = color;
+
+    percentLabel.textContent = `${displayPercent}%`;
+    percentLabel.style.color = color;
+
+    track.setAttribute(
+        "aria-valuenow",
+        String(displayPercent)
+    );
+
+    message.textContent = description;
+    message.style.color = color;
+
+    progress.classList.toggle(
+        "is-overdue",
+        state === "overdue"
+    );
+}
+
     function matchesTab(card) {
         const state = getStatus(card);
 
@@ -226,6 +308,7 @@
             const previousStatus = card.dataset.status;
 
             updateClock(card);
+            updateProgress(card);
 
             if (
                 previousStatus === "Rented" &&
