@@ -33,16 +33,16 @@
   var ACTIVE = ["not_paid", "pending", "shipped", "complete"];
 
   var BASE = {
-    ps4: {
-      name: "PS4",
-      label: "PS 4",
+    ps3: {
+      name: "PS3",
+      label: "PS 3",
       price: 50000,
       total: 10,
       maintenance: 0,
     },
-    ps5: {
-      name: "PS5",
-      label: "PS 5",
+    ps4: {
+      name: "PS4",
+      label: "PS 4",
       price: 200000,
       total: 2,
       maintenance: 0,

@@ -447,10 +447,38 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
         Loading devices...
     </p>
 
-    <!-- PS4 -->
+    <!-- PS3 -->
     <div class="units-category-section">
         <div class="units-toolbar">
             <h3>PlayStation 4</h3>
+            <button type="button"
+                    class="units-primary"
+                    data-add-category="PS3">
+                + Add PS3
+            </button>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="units-table">
+                <thead>
+                    <tr>
+                        <th>Device</th>
+                        <th>Inventory Code</th>
+                        <th>Price/day</th>
+                        <th>Status</th>
+                        <th>Booking</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="ps3-units-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- PS4 -->
+    <div class="units-category-section">
+        <div class="units-toolbar">
+            <h3>PlayStation 5</h3>
             <button type="button"
                     class="units-primary"
                     data-add-category="PS4">
@@ -474,34 +502,6 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
             </table>
         </div>
     </div>
-
-    <!-- PS5 -->
-    <div class="units-category-section">
-        <div class="units-toolbar">
-            <h3>PlayStation 5</h3>
-            <button type="button"
-                    class="units-primary"
-                    data-add-category="PS5">
-                + Add PS5
-            </button>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="units-table">
-                <thead>
-                    <tr>
-                        <th>Device</th>
-                        <th>Inventory Code</th>
-                        <th>Price/day</th>
-                        <th>Status</th>
-                        <th>Booking</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody id="ps5-units-body"></tbody>
-            </table>
-        </div>
-    </div>
 </section>
 
     </main>
@@ -515,9 +515,9 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
       <form id="unit-form" class="units-form-grid" novalidate>
         <div>
           <label for="f-name">Device Name</label>
-          <input id="f-name" class="units-field" required maxlength="50" placeholder="PS5 - Unit 004">
+          <input id="f-name" class="units-field" required maxlength="50" placeholder="PS4 - Unit 004">
         </div>
-          <input type="hidden" id="f-category" value="PS4">
+          <input type="hidden" id="f-category" value="PS3">
           <p class="units-status" id="inventory-code-hint">
             Inventory code will be generated automatically.
           </p>
