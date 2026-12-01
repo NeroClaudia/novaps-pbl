@@ -56,7 +56,7 @@ function admin_device_fields(array $input): array
     if (
         $name === '' ||
         mb_strlen($name) > 50 ||
-        !in_array($category, ['PS4', 'PS5'], true) ||
+        !in_array($category, ['PS3', 'PS4'], true) ||
         !in_array($status, ['Available', 'Maintenance'], true) ||
         $price < 1 ||
         $price > 99999999
