@@ -113,46 +113,53 @@
   }
   
   function render() {
-    if (!profile) return;
+      if (!profile) return;
 
-    fields.full_name.value = profile.full_name || "";
-    fields.phone.value = profile.phone || "";
-    fields.email.value = profile.email || "";
-    fields.address.value = profile.address || "";
+      fields.full_name.value = profile.full_name || "";
+      fields.phone.value = profile.phone || "";
+      fields.email.value = profile.email || "";
+      fields.address.value = profile.address || "";
 
-    typeInput.value = profile.identity_doc_type || "";
-    fileInput.value = "";
+      typeInput.value = profile.identity_doc_type || "";
+      fileInput.value = "";
 
-    revokePreview();
+      revokePreview();
 
-    renderIdentityStatus();
+      // Menampilkan kembali gambar identitas dari server.
+      if (profile.identity_doc_uploaded) {
+          displayImage(`${PROFILE_URL}?image=1&t=${Date.now()}`);
+      } else {
+          displayImage("");
+      }
 
-    const name = profile.full_name || "NovaPS Customer";
+      renderIdentityStatus();
 
-    displayName.textContent = name;
+      const name = profile.full_name || "NovaPS Customer";
 
-    avatar.textContent = name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map(part => Array.from(part)[0] || "")
-      .join("")
-      .toUpperCase() || "NP";
+      displayName.textContent = name;
 
-    // Menyelaraskan data yang masih dipakai UI frontend lama.
-    const displayProfile = {
-      fullname: profile.full_name,
-      phone: profile.phone,
-      email: profile.email || "",
-      address: profile.address || ""
-    };
+      avatar.textContent = name
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(part => Array.from(part)[0] || "")
+          .join("")
+          .toUpperCase() || "NP";
 
-    NovaPS.profile.set(displayProfile);
+      // Menyelaraskan data yang masih dipakai UI frontend lama.
+      const displayProfile = {
+          fullname: profile.full_name,
+          phone: profile.phone,
+          email: profile.email || "",
+          address: profile.address || ""
+      };
 
-    sessionStorage.setItem(
-      "novaps_customer",
-      JSON.stringify(profile)
-    );
+      NovaPS.profile.set(displayProfile);
+
+      sessionStorage.setItem(
+          "novaps_customer",
+          JSON.stringify(profile)
+      );
   }
 
 function setEditing(value, target = "profile") {
