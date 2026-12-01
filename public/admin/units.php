@@ -450,7 +450,7 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
     <!-- PS3 -->
     <div class="units-category-section">
         <div class="units-toolbar">
-            <h3>PlayStation 4</h3>
+            <h3>PlayStation 3</h3>
             <button type="button"
                     class="units-primary"
                     data-add-category="PS3">
@@ -478,7 +478,7 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
     <!-- PS4 -->
     <div class="units-category-section">
         <div class="units-toolbar">
-            <h3>PlayStation 5</h3>
+            <h3>PlayStation 4</h3>
             <button type="button"
                     class="units-primary"
                     data-add-category="PS4">

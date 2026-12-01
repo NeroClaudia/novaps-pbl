@@ -487,7 +487,7 @@ foreach ($devices as $device) {
               class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
             >
               <input type="radio" value="ps3" class="sr-only" />
-            <span>PS 4<span class="mx-2 text-slate-300">|</span>
+            <span>PS 3<span class="mx-2 text-slate-300">|</span>
                 <span data-price="ps3"><?= $prices['ps3'] !== null ? 'Rp' . number_format($prices['ps3'], 0, ',', '.') . '/day' : '— /day' ?>
                 </span>
             </span>
@@ -497,7 +497,7 @@ foreach ($devices as $device) {
               class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
             >
               <input type="radio" value="ps4" class="sr-only" />
-            <span>PS 5<span class="mx-2 text-slate-300">|</span>
+            <span>PS 4<span class="mx-2 text-slate-300">|</span>
                 <span data-price="ps4"><?= $prices['ps4'] !== null ? 'Rp' . number_format($prices['ps4'], 0, ',', '.') . '/day' : '— /day' ?></span>
             </span>
               <span data-available class="shrink-0 text-slate-800"></span>

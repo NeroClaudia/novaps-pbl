@@ -43,7 +43,7 @@
     ps4: {
       name: "PS4",
       label: "PS 4",
-      price: 200000,
+      price: 100000,
       total: 2,
       maintenance: 0,
     },
