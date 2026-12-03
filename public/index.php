@@ -218,7 +218,7 @@ foreach(['PS3', 'PS4'] as $category) {
                     <circle cx="18.5" cy="17.5" r="3.5"/>
                     <path d="M15 6h-3l-3.5 6.5M5.5 17.5 9 10h9l.5 7.5M15 6h2"/>
                 </svg>
-                Free Shipping
+                Affordable delivery charges
             </div>
             <div
                     class="group min-h-[165px] rounded-lg bg-slate-700 px-4 py-8 text-center font-display text-xl font-semibold leading-snug transition-colors duration-200 hover:bg-slate-600"
@@ -239,7 +239,7 @@ foreach(['PS3', 'PS4'] as $category) {
                     <rect x="3" y="14" width="7" height="7" rx="1"/>
                     <path d="M14 14h2v2h-2zM19 14h2M14 19h2M18 18h3v3"/>
                 </svg>
-                Payment via QRIS
+                QRIS payments are available
             </div>
         </div>
     </div>
@@ -375,14 +375,56 @@ foreach(['PS3', 'PS4'] as $category) {
                     <ol
                             class="list-decimal pl-[34px] text-[13px] leading-[1.55] text-slate-500"
                     >
-                        <li>EA FC26 (FIFA 26)</li>
-                        <li>Grand Theft Auto V (GTA V)</li>
-                        <li>Naruto Shippuden Ultimate Ninja Storm 4</li>
-                        <li>MotoGP 24</li>
-                        <li>Mortal Kombat 11</li>
-                        <li>Need For Speed Heat</li>
-                        <li>Takken 7</li>
-                        <li>Red Dead Redemption 2 (RDR 2)</li>
+                        <li>PES Update Terbaru</li>
+                        <li>WWE 2K17 FULL CHARACTER</li>
+                        <li>GTA SAN ANDREAS</li>
+                        <li>ASSASIN CREED ROGUE</li>
+                        <li>GRID AUTO SPORT</li>
+                        <li>NASCAR 2014</li>
+                        <li>CALL OF DUTY GHOST</li>
+                        <li>NEED FOR SPEED RIVAL</li>
+                        <li>ANGRY BIRD TRILOGY</li>
+                        <li>DEAD ISLAND RIPTIDE</li>
+                        <li>FIFA STREET</li>
+                        <li>THE AMAZING SPIDERMAN</li>
+                        <li>RED DEAD REDEMPTION UNDEAD</li>
+                        <li>THE SIMS 3</li>
+                        <li>MONOPOLY STREET</li>
+                        <li>RESIDENT EVIL 5 GOLD EDITION</li>
+                        <li>SAINT ROW 2</li>
+                        <li>TIME CRYSIS 4</li>
+                        <li>LITTLE BIG PLANET 3</li>
+                        <li>GOD OF WAR 3</li>
+                        <li>KILLZONE 3 MULTIPLAYER</li>
+                        <li>GUNDAM MUSOU 3</li>
+                        <li>KAMEN RIDER BATTRIDE</li>
+                        <li>TEKKEN 6</li>
+                        <li>FIFA 19</li>
+                        <li>CALL OF DUTY BLACK OPS 3</li>
+                        <li>MOTO GP PAMOT 2021</li>
+                        <li>F1 2014</li>
+                        <li>NARUTO STORM REVOLUTION</li>
+                        <li>SNIPER ELITE 3</li>
+                        <li>THE EVIL WITHIN</li>
+                        <li>WATCH DOG</li>
+                        <li>THE WALKING DEAD TELLTALE</li>
+                        <li>GTA V</li>
+                        <li>DEVIL MAY CRY 4</li>
+                        <li>DARK SOULS</li>
+                        <li>CARS 2</li>
+                        <li>EA SPORT MMA</li>
+                        <li>BLUR</li>
+                        <li>SONIC &amp; SEGA ALL STAR RACING</li>
+                        <li>ARMY OF TWO: THE 40TH DAY</li>
+                        <li>TUROK</li>
+                        <li>BATTLEFIELD 4</li>
+                        <li>NARUTO ULTIMATE NINJA STORM 3</li>
+                        <li>NEED FOR SPEED MOST WANTED</li>
+                        <li>MINECRAFT PLAYSTATION 3 EDITION</li>
+                        <li>FIGHT NIGHT ROUND</li>
+                        <li>AFRO SAMURAI</li>
+                        <li>TALES OF XILLIA 2</li>
+                        <li>SKATE</li>
                     </ol>
                 </details>
                 <div class="mt-auto pt-6">
@@ -430,10 +472,22 @@ foreach(['PS3', 'PS4'] as $category) {
                     <ol
                             class="list-decimal pl-[34px] text-[13px] leading-[1.55] text-slate-500"
                     >
-                        <li>EA FC26 (FIFA 26)</li>
-                        <li>Grand Theft Auto V (GTA V)</li>
-                        <li>Minecraft</li>
-                        <li>Need For Speed Unbound</li>
+                        <li>A way out</li>
+                        <li>COD modern warfare remaster</li>
+                        <li>CTR</li>
+                        <li>FC update</li>
+                        <li>Ghost of tsushima</li>
+                        <li>GOW ragnarok</li>
+                        <li>GTA 5</li>
+                        <li>It takes two</li>
+                        <li>Marvels spiderman - miles morales</li>
+                        <li>Moto gp 25</li>
+                        <li>Naruto ninja storm 4</li>
+                        <li>NBA 2K24</li>
+                        <li>Overcooked 2</li>
+                        <li>PES update</li>
+                        <li>RE 4 remake</li>
+                        <li>Tekken 7</li>
                     </ol>
                 </details>
                 <div class="mt-auto pt-6">
