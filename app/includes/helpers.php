@@ -23,6 +23,45 @@ function normalize_phone(string $phone): string
     return $cleaned;
 }
 
+function validate_scheduled_at(mixed $value): ?DateTimeImmutable
+{
+    //Null berarti Rent Now.
+    if ($value === null) {
+        return null;
+    }
+
+    if (!is_string($value)) {
+        json_error('VALIDATION_ERROR', 'Jadwal rental harus berupa teks', 422);
+    }
+
+    $timezone = new DateTimeZone('Asia/Jakarta');
+
+    $scheduledAt = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s', $value, $timezone);
+
+    if ($scheduledAt === false || $scheduledAt->format('Y-m-d\TH:i:s') !== $value) {
+        json_error('INVALID_SCHEDULE', 'Format jadwal harus YYYY-MM-DDTHH:MM:SS dalam WIB', 422);
+    }
+
+    $now = new DateTimeImmutable('now', $timezone);
+
+    $minimumDate = $now->modify('tomorrow')->setTime(0, 0, 0);
+
+    $maximumDate = $now->modify('+30 days')->setTime(23, 59, 59);
+
+    if ($scheduledAt < $minimumDate || $scheduledAt > $maximumDate) {
+        json_error('INVALID_SCHEDULE', 'Pre-order hanya dapat dilakukan mulai besok hingga 30 hari ke depan', 422);
+    }
+
+    $hour = (int) $scheduledAt->format('H');
+    $minute = (int) $scheduledAt->format('i');
+    $second = (int) $scheduledAt->format('s');
+
+    if ($hour < 10 || $hour > 22 || ($hour === 22 && $minute !== 0) || !in_array($minute, [0, 30], true) || $second !== 0) {
+        json_error('INVALID_DELIVERY_TIME', 'Pilih jadwal pengiriman antara pukul 10.00 dan 22.00 WIB dengan interval 30 menit', 422);
+    }
+    return $scheduledAt;
+}
+
 function lock_device(PDO $pdo, int $deviceId): array|false
 {
     $query = $pdo->prepare(
@@ -63,36 +102,86 @@ function device_is_held(PDO $pdo, int $deviceId): bool
     return (bool)$stmt->fetchColumn();
 }
 
-function slot_is_free(PDO $pdo, int $deviceId, string $startDb, string $endDb): bool
-{
+function slot_is_free(PDO $pdo, int $deviceId, string $startDb, string $endDb): bool {
     $stmt = $pdo->prepare(
         "SELECT NOT EXISTS (
             SELECT 1
             FROM v_rental r
+
             JOIN booking b
                 ON b.booking_id = r.booking_id
+
             JOIN payment p
                 ON p.booking_id = b.booking_id
+
             WHERE r.device_id = :device_id
+
+              AND b.fulfillment_status <> 'Cancelled'
+
               AND r.rental_status IN (
                   'Booked',
                   'Rented',
                   'Overdue'
               )
+
               AND p.payment_status IN (
                   'Pending',
                   'AwaitingVerification',
                   'Paid'
               )
+
               AND (
                   p.payment_status <> 'Pending'
                   OR p.payment_expires_at IS NULL
-                  OR p.payment_expires_at > statement_timestamp()
+                  OR p.payment_expires_at >
+                     statement_timestamp()
               )
-        
-                AND ((b.fulfillment_status = 'Shipped' AND p.payment_status = 'Paid') OR r.rental_status = 'Overdue'
-                    OR (r.rental_status = 'Rented' AND r.end_time < statement_timestamp())
-                    OR (r.start_time < CAST(:end_db AS TIMESTAMPTZ) AND r.end_time > CAST(:start_db AS TIMESTAMPTZ))))"
+
+              AND (
+
+                  -- Device currently being delivered.
+                  (
+                      b.fulfillment_status = 'Shipped'
+                      AND p.payment_status = 'Paid'
+                  )
+
+                  OR
+
+                  -- Confirmed pre-order with delayed delivery.
+                  (
+                      r.rental_status = 'Booked'
+                      AND b.fulfillment_status = 'Confirmed'
+                      AND p.payment_status = 'Paid'
+                      AND b.scheduled_at IS NOT NULL
+                      AND b.scheduled_at <
+                          statement_timestamp()
+                  )
+
+                  OR
+
+                  -- Device has not been returned.
+                  r.rental_status = 'Overdue'
+
+                  OR
+
+                  (
+                      r.rental_status = 'Rented'
+                      AND r.end_time <
+                          statement_timestamp()
+                  )
+
+                  OR
+
+                  -- Normal rental interval overlap.
+                  (
+                      r.start_time <
+                          CAST(:end_db AS TIMESTAMPTZ)
+
+                      AND r.end_time >
+                          CAST(:start_db AS TIMESTAMPTZ)
+                  )
+              )
+        )"
     );
 
     $stmt->execute([
@@ -101,7 +190,11 @@ function slot_is_free(PDO $pdo, int $deviceId, string $startDb, string $endDb): 
         'end_db' => $endDb
     ]);
 
-    return (bool)$stmt->fetchColumn();
+    return in_array(
+        $stmt->fetchColumn(),
+        [true, 1, '1', 't', 'true'],
+        true
+    );
 }
 
 function mark_overdue(PDO $pdo): void
@@ -180,7 +273,7 @@ function expire_unpaid_bookings(PDO $pdo): void
     );
 }
 
-function calculate_late_fee(string $endTime, ?string $returnedAt = null, ?DateTimeImmutable $now = null): int
+function calculate_late_fee(string $endTime, ?string $returnedAt = null, ?DateTimeImmutable $now = null): int 
 {
     $deadline = new DateTimeImmutable($endTime);
 
@@ -188,9 +281,13 @@ function calculate_late_fee(string $endTime, ?string $returnedAt = null, ?DateTi
         ? new DateTimeImmutable($returnedAt)
         : ($now ?? new DateTimeImmutable('now'));
 
-    $lateSeconds = max(0, $actualTime->getTimestamp() - $deadline->getTimestamp());
+    $lateSeconds = max(
+        0,
+        $actualTime->getTimestamp() - $deadline->getTimestamp()
+    );
 
-    $lateHours = intdiv($lateSeconds + 3599, 3600);
+    // Denda hanya berlaku untuk setiap jam penuh.
+    $lateHours = intdiv($lateSeconds, 3600);
 
     return $lateHours * 10000;
 }
@@ -219,7 +316,7 @@ function customer_order_block_reason(PDO $pdo, int $customerId): ?string
                 WHERE b.customer_id = :customer_unpaid
                   AND r.rental_status = 'Returned'
                   AND r.returned_at IS NOT NULL
-                  AND r.returned_at > r.end_time
+                  AND r.returned_at >= r.end_time + INTERVAL '1 hour'
                   AND r.late_fee_paid_at IS NULL
             ) AS has_unpaid_fee"
     );

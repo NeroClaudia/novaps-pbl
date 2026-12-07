@@ -92,13 +92,20 @@ if ($hasCoordinates) {
 // c. Validasi start_time (Wajib, format YYYY-MM-DDTHH:MM:SS, maksimal 5 menit di masa lalu)
 $timeZone = new DateTimeZone('Asia/Jakarta');
 
-$startDt = new DateTimeImmutable('now', $timeZone);
+$scheduledAt = validate_scheduled_at($input['scheduled_at'] ?? null);
+
+$startDt = $scheduledAt ?? new DateTimeImmutable('now', $timeZone);
 
 // d. Validasi payment_method (Salah satu dari QRIS, Transfer Bank, Cash)
 $paymentMethod = $input['payment_method'] ?? '';
 $allowedMethods = ['QRIS', 'Cash'];
 if (!is_string($paymentMethod) || !in_array($paymentMethod, $allowedMethods, true)) {
     json_error('VALIDATION_ERROR', 'Metode pembayaran harus salah satu dari QRIS atau Cash', 422);
+}
+
+//Pre order sementara hanya mendukung QRIS
+if ($scheduledAt !== null && $paymentMethod !== 'QRIS') {
+    json_error('INVALID_PAYMENT_METHOD', 'Pre-order hanya mendukung pembayaran QRIS', 422);
 }
 
 // e. Validasi daftar items (1 sampai 2 item)
@@ -141,10 +148,26 @@ foreach ($rawItems as $index => $item) {
         json_error('VALIDATION_ERROR', 'Sistem tidak lagi menggunakan paket rental', 422);
     }
 
+
     $durationDays = $item['duration_days'] ?? null;
 
     if (!is_int($durationDays) || $durationDays < 1 || $durationDays > 7) {
         json_error('VALIDATION_ERROR', "Durasi untuk device ID {$deviceId} harus 1-7 hari", 422);
+    }
+
+    // Validasi harga yang disetujui customer.
+    $expectedPrice = $item['expected_price_per_day'] ?? null;
+
+    if ((!is_int($expectedPrice) && !is_float($expectedPrice)) || !is_finite((float) $expectedPrice) ||
+        $expectedPrice <= 0 ||
+        $expectedPrice > 99999999.99
+    ) {
+        json_error('VALIDATION_ERROR', "Harga untuk device ID {$deviceId} tidak valid",422);
+    }
+
+    // Sesuaikan presisi dengan NUMERIC(10, 2).
+    if (round((float) $expectedPrice, 2) !== (float) $expectedPrice) {
+        json_error('VALIDATION_ERROR', 'Harga perangkat maksimal memiliki dua angka desimal',422);
     }
 
     $deviceIds[] = $deviceId;
@@ -152,6 +175,7 @@ foreach ($rawItems as $index => $item) {
     $validatedItems[] = [
         'device_id' => $deviceId,
         'duration_days' => $durationDays,
+        'expected_price_per_day' => (float) $expectedPrice
     ];
 }
 
@@ -289,12 +313,14 @@ try {
     $stmtBooking = $pdo->prepare(
         "INSERT INTO booking (
         customer_id,
+        scheduled_at,
         address_snapshot,
         delivery_latitude,
         delivery_longitude,
         additional_notes
     )VALUES (
         :customer_id,
+        :scheduled_at,
         :address_snapshot,
         :delivery_latitude,
         :delivery_longitude,
@@ -305,6 +331,7 @@ try {
 
     $stmtBooking->execute([
         'customer_id' => $customerId,
+        'scheduled_at' => $scheduledAt?->format('Y-m-d H:i:sP'),
         'address_snapshot' => $addressSnapshot,
         'delivery_latitude' => $saveCoordinates ? (string) $latitude : null,
         'delivery_longitude' => $saveCoordinates ? (string) $longitude : null,
@@ -396,7 +423,30 @@ try {
         // Hitung harga sewa berdasarkan durasi harian.
         $durationDays = $item['duration_days'];
         $itemDuration = $durationDays * 24;
+
+        // Harga aktual dari database.
         $pricePerDay = (float) $device['price_per_day'];
+
+        // Harga yang disetujui customer.
+        $expectedPrice = $item['expected_price_per_day'];
+
+        // Bandingkan harga dalam satuan perseratus Rupiah.
+        $actualPriceCents = (int) round($pricePerDay * 100);
+        $expectedPriceCents = (int) round($expectedPrice * 100);
+
+        if ($actualPriceCents !== $expectedPriceCents) {
+            $pdo->rollBack();
+
+            json_error(
+                'PRICE_CHANGED',
+                'Harga perangkat telah berubah menjadi Rp' .
+                number_format($pricePerDay, 2, ',', '.') .
+                ' per hari. Hapus unit tersebut dari keranjang ' .
+                'dan tambahkan kembali sebelum checkout.',
+                409
+            );
+        }
+
         $itemTotal = $durationDays * $pricePerDay;
 
         // Tentukan waktu selesai penyewaan.
@@ -450,6 +500,7 @@ try {
             'delivery_landmark' => $landmark,
             'delivery_latitude' => (float) $latitude,
             'delivery_longitude' => (float) $longitude,
+            'scheduled_at' => $scheduledAt?->format('Y-m-d\TH:i:sP'),
             'start_time' => $startDt->format('Y-m-d\TH:i:sP'),
             'payment_method' => $paymentMethod,
             'total_cost'     => $grandTotal,

@@ -146,7 +146,7 @@
           .join("")
           .toUpperCase() || "NP";
 
-      // Menyelaraskan data yang masih dipakai UI frontend lama.
+      // Synchronize the in-memory customer profile.
       const displayProfile = {
           fullname: profile.full_name,
           phone: profile.phone,
@@ -155,11 +155,6 @@
       };
 
       NovaPS.profile.set(displayProfile);
-
-      sessionStorage.setItem(
-          "novaps_customer",
-          JSON.stringify(profile)
-      );
   }
 
 function setEditing(value, target = "profile") {

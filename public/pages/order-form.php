@@ -79,8 +79,7 @@ foreach ($devices as $device) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="/assets/css/order-form.css" />
-    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>" />
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -88,7 +87,6 @@ foreach ($devices as $device) {
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
     <script src="/assets/js/shared/validation.js" defer></script>
     <script src="/assets/js/shared/image.js" defer></script>
-    <script src="/assets/js/shared/orders.js" defer></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <script src="<?= asset('/assets/js/delivery-map.js') ?>" defer></script>
     <script src="<?= asset('/assets/js/order-form.js') ?>" defer></script>
@@ -99,7 +97,7 @@ foreach ($devices as $device) {
   >
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
 
-    <main class="novaps-order-page mx-auto pt-5 pb-16">
+    <main class="novaps-order-page mx-auto w-280 max-w-[calc(100%-2rem)] pt-5 pb-16">
 
       <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
       
@@ -110,418 +108,1416 @@ foreach ($devices as $device) {
       </h1>
 
       <form id="order-form" method="post" novalidate>
-        <section class="rounded-lg border border-slate-200 bg-white p-6">
-          <h2 class="font-display text-base font-bold text-black mb-3">
-            Customer Information
+      <!-- Rental Details -->
+      <section class="novaps-rental-section border border-slate-200 bg-white">
+
+          <h2 class="font-display font-bold text-black">
+              Rental Details
           </h2>
 
-        <div class="novaps-customer-row">
+          <p class="mb-4.5 text-sm leading-[1.6] text-slate-500">
+              Choose your PlayStation console, configure your rental,
+              and add it to your order.
+          </p>
 
-            <!-- Full Name -->
-            <div data-field class="group/field mb-2.5">
-                <label for="fullname" class="mb-0.5 block text-base">
-                    Full Name
-                </label>
-                <input
-                    type="text"
-                    id="fullname"
-                    name="fullname"
-                    autocomplete="name"
-                    data-validate="required"
-                    class="field-input h-10"
-                    readonly
-                    value="<?= htmlspecialchars($profile['full_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                />
-                <p data-error role="alert"
-                  class="mt-0.5 text-[11px] text-red-600 empty:hidden"></p>
+        <?php
+            $scheduleNow = new DateTimeImmutable(
+                'now',
+                new DateTimeZone('Asia/Jakarta')
+            );
+
+            $minimumScheduleDate = $scheduleNow
+                ->format('Y-m-d');
+
+            $maximumScheduleDate = $scheduleNow
+                ->modify('+30 days')
+                ->format('Y-m-d');
+        ?>
+
+        <!-- Rental Schedule -->
+        <fieldset class="novaps-schedule-section">
+
+            <legend class="novaps-rental-heading">
+                Rent Now / Pre-order
+            </legend>
+
+            <div class="novaps-schedule-fields">
+
+                <div class="novaps-schedule-header">
+
+                    <div class="novaps-schedule-heading">
+
+                        <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect
+                                x="3"
+                                y="5"
+                                width="18"
+                                height="16"
+                                rx="2"
+                            />
+                            <path d="M16 3v4M8 3v4M3 10h18"/>
+                        </svg>
+
+                        <strong>Rental Schedule</strong>
+
+                    </div>
+
+                    <span
+                        id="schedule-mode"
+                        class="novaps-schedule-mode"
+                        data-mode="now"
+                    >
+                        Rent Now
+                    </span>
+
+                </div>
+
+                <div class="novaps-schedule-grid">
+
+                    <!-- Delivery Date -->
+                    <div>
+
+                        <label
+                            for="scheduled-date"
+                            class="novaps-config-label"
+                        >
+                            Delivery Date
+                        </label>
+
+                        <input
+                            type="date"
+                            id="scheduled-date"
+                            class="novaps-schedule-input"
+                            min="<?= $minimumScheduleDate ?>"
+                            max="<?= $maximumScheduleDate ?>"
+                            value="<?= $minimumScheduleDate ?>"
+                            required
+                        />
+
+                    </div>
+
+                    <!-- Delivery Time -->
+                    <div
+                        id="schedule-time-field"
+                        hidden
+                    >
+
+                        <label
+                            for="scheduled-time"
+                            class="novaps-config-label"
+                        >
+                            Delivery Time (WIB)
+                        </label>
+
+                        <select
+                            id="scheduled-time"
+                            class="novaps-schedule-input"
+                            disabled
+                        >
+
+                            <option value="">
+                                Select time
+                            </option>
+
+                            <?php for (
+                                $minutes = 600;
+                                $minutes <= 1320;
+                                $minutes += 30
+                            ): ?>
+
+                                <?php
+                                    $time = sprintf(
+                                        '%02d:%02d',
+                                        intdiv($minutes, 60),
+                                        $minutes % 60
+                                    );
+                                ?>
+
+                                <option value="<?= $time ?>">
+                                    <?= $time ?> WIB
+                                </option>
+
+                            <?php endfor; ?>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <p
+                    id="schedule-hint"
+                    class="novaps-schedule-hint"
+                    aria-live="polite"
+                >
+                    Same-day rental. Your order will be delivered
+                    as soon as possible.
+                </p>
+
             </div>
 
-            <!-- Phone Number -->
-            <div data-field class="group/field mb-2.5">
-                <label for="phone" class="mb-0.5 block text-base">
-                    Phone Number (WA)
-                </label>
-                <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    autocomplete="tel"
-                    data-validate="phone"
-                    class="field-input h-10"
-                    readonly
-                    value="<?= htmlspecialchars($profile['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                />
-                <p data-error role="alert"
-                  class="mt-0.5 text-[11px] text-red-600 empty:hidden"></p>
-            </div>
+        </fieldset>
+        
+        <div class="mb-4 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-6 max-[850px]:grid-cols-1 max-[850px]:gap-4">
+
+          <div class="flex min-w-0 flex-col gap-4 max-[640px]:gap-3">
+
+          <!-- Console Selection -->
+          <div class="novaps-rental-group">
+
+              <h3 class="novaps-rental-heading">
+                  Choose Your Console
+              </h3>
+
+              <div class="grid grid-cols-2 gap-3 max-[640px]:gap-2.5 max-[360px]:grid-cols-1">
+
+                  <?php foreach (['ps3', 'ps4'] as $category): ?>
+
+                      <button
+                          type="button"
+                          class="novaps-console-card"
+                          data-console="<?= $category ?>"
+                          aria-pressed="false"
+                      >
+                          <div class="flex w-full items-center justify-between">
+
+                              <div class="novaps-console-icon">
+                                  <svg
+                                      width="32"
+                                      height="32"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.6"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      aria-hidden="true"
+                                  >
+                                      <path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5 2l-2-2H9l-2 2a3 3 0 0 1-5-2v-3a4 4 0 0 1 4-4Z"/>
+                                      <path d="M6 11v4M4 13h4"/>
+                                      <path d="M16 12h.01M19 14h.01"/>
+                                  </svg>
+                              </div>
+
+                              <span
+                                  class="novaps-console-indicator"
+                                  aria-hidden="true"
+                              ></span>
+
+                          </div>
+
+                          <strong class="novaps-console-name">
+                              PlayStation <?= $category === 'ps3' ? '3' : '4' ?>
+                          </strong>
+
+                          <div class="novaps-console-pricing">
+
+                              <small>Starting from</small>
+
+                              <div>
+                                  <strong data-price="<?= $category ?>">
+                                      <?= $prices[$category] !== null
+                                          ? 'Rp' . number_format(
+                                              $prices[$category],
+                                              0,
+                                              ',',
+                                              '.'
+                                          )
+                                          : '—' ?>
+                                  </strong>
+
+                                  <span>/day</span>
+                              </div>
+
+                          </div>
+
+                          <span
+                              class="novaps-console-stock"
+                              data-stock="<?= $category ?>"
+                          >
+                              Checking availability...
+                          </span>
+
+                      </button>
+
+                  <?php endforeach; ?>
+
+              </div>
+
+          </div>
+
+          <!-- Rental Configuration -->
+          <div class="novaps-rental-config">
+
+              <div class="mb-3.5">
+
+                  <div>
+                      <h3 class="novaps-rental-heading mb-1">
+                          Configure Rental
+                      </h3>
+
+                      <p
+                          id="selected-console"
+                          class="novaps-rental-muted"
+                      >
+                          Select a console to continue
+                      </p>
+                  </div>
+
+              </div>
+
+              <div class="mb-2 grid grid-cols-2 gap-3 max-[640px]:gap-2.5 max-[360px]:grid-cols-1">
+
+                  <!-- Quantity -->
+                  <div>
+
+                      <label
+                          for="rental-quantity"
+                          class="novaps-config-label"
+                      >
+                          Quantity
+                      </label>
+
+                      <div class="novaps-quantity-control">
+
+                          <button
+                              type="button"
+                              id="quantity-minus"
+                              aria-label="Decrease quantity"
+                              disabled
+                          >
+                              −
+                          </button>
+
+                          <input
+                              id="rental-quantity"
+                              type="text"
+                              value="1"
+                              readonly
+                          />
+
+                          <button
+                              type="button"
+                              id="quantity-plus"
+                              aria-label="Increase quantity"
+                              disabled
+                          >
+                              +
+                          </button>
+
+                      </div>
+
+                  </div>
+
+                  <!-- Duration -->
+                  <div>
+
+                      <label
+                          for="rental-duration"
+                          class="novaps-config-label"
+                      >
+                          Rental Duration
+                      </label>
+
+                      <select
+                          id="rental-duration"
+                          class="novaps-duration-select"
+                      >
+                          <?php for ($day = 1; $day <= 7; $day++): ?>
+
+                              <option value="<?= $day ?>">
+                                  <?= $day ?> <?= $day === 1 ? 'day' : 'days' ?>
+                              </option>
+
+                          <?php endfor; ?>
+                      </select>
+
+                  </div>
+
+              </div>
+
+              <p
+                  id="rental-config-hint"
+                  class="novaps-rental-muted"
+                  aria-live="polite"
+              >
+                  Choose an available console.
+              </p>
+
+              <div class="novaps-config-subtotal">
+
+                  <span>Subtotal</span>
+
+                  <strong id="rental-subtotal">
+                      Rp0
+                  </strong>
+
+              </div>
+
+              <button
+                  type="button"
+                  id="add-to-order"
+                  class="novaps-add-order"
+                  disabled
+              >
+                  <span aria-hidden="true">+</span>
+                  Add to Order
+              </button>
+
+          </div>
 
         </div>
+        <!-- End Rental Left -->                 
+          <div class="novaps-rental-right min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4.5 max-[850px]:p-4">
 
-          <div data-field class="group/field mb-3">
-            <label
-              for="address"
-              id="delivery-address-label"
-              class="mb-1 block text-base"
-            >
-              Alamat Pengiriman
-            </label>
+          <!-- Shopping Cart -->
+          <div class="novaps-rental-group">
 
-            <input
-              type="text"
-              id="address"
-              name="address"
-              autocomplete="street-address"
-              maxlength="1000"
-              class="field-input h-10"
-              value="<?= htmlspecialchars($profile['address'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
+              <div class="novaps-cart-header">
 
-            <p
-              id="delivery-address-hint"
-              class="mt-1 text-xs text-slate-500"
-            >
-              Tuliskan alamat pengiriman secara lengkap.
-              Titik pada peta akan menjadi tujuan utama pengiriman.
-            </p>
+                  <h3 class="novaps-rental-heading m-0">
+                      Your Order
+                  </h3>
+
+                  <span id="cart-count" class="rounded-md bg-indigo-50 px-2.5 py-1.25 text-xs font-medium text-indigo-700">
+                      0/2 units
+                  </span>
+
+              </div>
+
+              <div class="novaps-cart-schedule">
+                <span>Delivery Schedule</span>
+                <strong id="cart-schedule">Rent Now</strong>
+              </div>
+
+              <div
+                  id="rental-cart"
+                  class="grid gap-2"
+              ></div>
+
+              <div
+                  id="cart-empty"
+                  class="novaps-cart-empty"
+              >
+                  <svg
+                      width="36"
+                      height="36"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                  >
+                      <path d="M6 7h12l2 14H4L6 7Z"/>
+                      <path d="M9 9V5a3 3 0 0 1 6 0v4"/>
+                  </svg>
+
+                  <strong>Your order is empty</strong>
+
+                  <p>
+                      Select a console above and add it to your order.
+                  </p>
+
+              </div>
+
+              <div
+                  class="novaps-cart-total"
+                  id="cart-total-wrap"
+                  hidden
+              >
+                  <span>Rental Subtotal</span>
+
+                  <strong id="cart-total">
+                      Rp0
+                  </strong>
+              </div>
+
           </div>
 
-          <div data-field class="group/field mb-3">
-            <label
-              for="landmark"
-              id="landmark-label"
-              class="mb-1 block text-base"
-            >
-              Patokan Tambahan (Opsional)
-            </label>
+          <!-- Additional Notes -->
+          <div class="novaps-rental-group">
 
-            <input
-              type="text"
-              id="landmark"
-              name="landmark"
-              maxlength="300"
-              class="field-input h-10"
-              placeholder="Contoh: Kos Melati, pagar hitam"
-            />
+              <label
+                  for="notes"
+                  class="novaps-config-label"
+              >
+                  Additional Notes
+                  <span class="text-xs font-normal text-slate-400">(Optional)</span>
+              </label>
 
-            <p
-              id="landmark-hint"
-              class="mt-1 text-xs text-slate-500"
-            >
-              Berikan patokan agar kurir mudah menemukan lokasi.
-            </p>
-          </div>
+              <textarea
+                  id="notes"
+                  name="notes"
+                  rows="3"
+                  maxlength="300"
+                  placeholder="Any additional requests?"
+                  class="field-input h-auto min-h-18 resize-none py-2"
+              ></textarea>
 
-
-          <!-- Delivery Location -->
-           <div class="mb-4">
-            <h3 class="mb-2 text-base font-semibold">
-              Delivery Location
-            </h3>
-            <p class="mb-3 text-sm text-slate-500">
-              Klik peta, geser pin, atau gunakan lokasi perangkat.
-              Titik pada peta WAJIB dipilih sebagai tujuan pengiriman.
-            </p>
-
-            <div id="delivery-map" class="w-full rounded-lg border-slate-200" aria-label="Peta lokasi pengiriman"></div>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <button type="button" id="use-current-location" class="btn btn-indigo px-4 py-2 text-sm">Gunakan lokasi saat ini</button>
-              <button type="button" id="clear-delivery-pin" class="btn border border-slate-300 px-4 py-2 text-sm">Hapus pin</button>
             </div>
-
-            <p id="delivery-location-status" role="status" aria-live="polite" class="mt-2 text-sm text-slate-600">Belum ada titik pengiriman yang dipilih (WAJIB)</p>
-            <p id="delivery-coordinates" class="mt-1 text-xs text-slate-500"></p>
-
-            <input type="hidden" id="delivery-latitude" name="delivery_latitude">
-            <input type="hidden" id="delivery-longitude" name="delivery_longitude">
-
-            <p class="mt-2 text-xs text-slate-500">
-              Pastikan pin sesuai tujuan pengiriman.
-              Alamat di My Profile tidak akan berubah
-            </p>
-           </div>
-
-          <div data-field class="group/field mb-2.5">
-            <label for="email" class="mb-0.5 block text-base">Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              autocomplete="email"
-              data-validate="email"
-              class="field-input h-10"
-              readonly
-              value="<?= htmlspecialchars($profile['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-            />
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
           </div>
-          <div data-field class="group/field mb-1">
-            <p class="mb-0.5 block text-base">
-              ID Card Photo (From My Account)
-            </p>
-            <label
-              for="idcard"
-              data-upload
-              class="group/upload relative grid h-16 cursor-pointer place-items-center overflow-hidden rounded-lg border-[1.5px] border-dashed border-slate-300 bg-slate-100 text-slate-400 transition-all duration-150 hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-500 focus-within:ring-[3px] focus-within:ring-indigo-500/20 has-[:disabled]:cursor-default has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:bg-slate-100 has-[:disabled]:hover:text-slate-400 group-data-[invalid]/field:border-red-600 data-[has-image]:h-40"
-            >
+        </div>
+
+          <div class="novaps-rental-info">
+
               <svg
-                class="group-data-[has-image]/upload:hidden"
-                width="28"
-                height="28"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
               >
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <circle cx="9" cy="10" r="1.5" />
-                <path d="m21 16-5-5-9 9" />
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 8v4l3 2"/>
               </svg>
-              <img
-                id="idcard-preview"
-                alt="Your uploaded ID Card"
-                class="hidden size-full object-contain group-data-[has-image]/upload:block"
-              />
-              <input
-                type="file"
-                id="idcard"
-                name="idcard"
-                accept="image/*"
-                data-validate="file"
-                class="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-              />
-            </label>
-            <p
-              data-error
-              role="alert"
-              class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-            ></p>
+
+              <p>
+                Rental duration starts when the device is received.
+                All times use WIB (UTC+7).
+              </p>
+
           </div>
-          <p id="customer-hint" class="mt-3 text-xs text-slate-500">
-            Filled in from your account. To change it, go to
-            <a
-              href="account.php"
-              class="text-blue-600 underline underline-offset-2 hover:text-blue-700"
-              >My Profile</a
-            >.
-          </p>
-        </section>
 
-        <section class="mt-6 rounded-lg border border-slate-200 bg-white p-6">
-          <h2 class="font-display text-base font-bold text-black mb-3">
-            Rental Details
-          </h2>
-
-          <p class="mb-5 text-sm text-slate-500">
-            Waktu mulai penyewaan akan dihitung otomatis saat Checkout.
-            Seluruh waktu menggunakan WIB.
-          </p>
-
-          <div id="units"></div>
-
-          <div id="add-unit-wrap" class="mt-3">
-            <p class="mb-0.5 text-base">Order unit #2</p>
-            <button
-              type="button"
-              id="add-unit"
-              class="flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-slate-300 py-3 text-slate-400 transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-500 active:scale-[.98]"
-            >
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                class="stroke-1"
-              >
-                <path d="M12 4v16M4 12h16" />
-              </svg>
-              <span class="text-[10px]">Add Unit #2</span>
-            </button>
-          </div>
-          <div class="mt-3">
-            <label for="notes" class="mb-0.5 block text-base"
-              >Additional Notes</label
-            >
-            <textarea
-              id="notes"
-              name="notes"
-              rows="2"
-              maxlength="300"
-              placeholder="Optional"
-              class="field-input h-auto resize-none py-2"
-            ></textarea>
-          </div>
-        </section>
-
-      <section class="mt-6 rounded-lg border border-slate-200 bg-white p-6">
-        <h2 class="mb-3 font-display text-base font-bold text-black">
-          Payment Method
-        </h2>
-
-        <fieldset>
-          <legend class="mb-3 text-sm text-slate-500">
-            Pilih metode pembayaran untuk pesanan ini.
-          </legend>
-
-          <div class="novaps-payment-options grid gap-3">
-            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-4 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
-              <input
-                type="radio"
-                name="payment_method"
-                value="QRIS"
-                checked
-                required
-              />
-              <span>
-                <strong class="block">QRIS</strong>
-                <span class="text-sm text-slate-500">
-                  Bayar melalui QRIS dan unggah bukti pembayaran.
-                </span>
-              </span>
-            </label>
-
-            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-4 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
-              <input
-                type="radio"
-                name="payment_method"
-                value="Cash"
-                required
-              />
-              <span>
-                <strong class="block">Cash</strong>
-                <span class="text-sm text-slate-500">
-                  Bayar tunai kepada staff. Pesanan menunggu
-                  pembayaran dan verifikasi admin.
-                </span>
-              </span>
-            </label>
-          </div>
-        </fieldset>
       </section>
 
-        <section
-          id="summary"
-          hidden
-          class="mt-6 rounded-lg border border-slate-200 bg-white p-6"
-        >
-          <h2 class="font-display text-base font-bold text-black mb-3">
-            Order Summary
+      <!-- Customer Information -->
+      <section class="novaps-customer-section mt-6 border border-slate-200 bg-white">
+
+          <h2 class="font-display font-bold text-black">
+              Customer Information
           </h2>
-          <div id="summary-rows"></div>
+
+          <p class="mb-5 text-sm leading-[1.6] text-slate-500">
+              Review your personal information and confirm
+              your delivery destination.
+          </p>
+
+          <?php
+              $customerName = trim((string) ($profile['full_name'] ?? ''));
+
+              $nameParts = preg_split(
+                  '/\s+/u',
+                  $customerName,
+                  -1,
+                  PREG_SPLIT_NO_EMPTY
+              ) ?: [];
+
+              $initials = '';
+
+              foreach (array_slice($nameParts, 0, 2) as $part) {
+                  $initials .= mb_strtoupper(
+                      mb_substr($part, 0, 1, 'UTF-8'),
+                      'UTF-8'
+                  );
+              }
+
+              $initials = $initials !== '' ? $initials : 'U';
+
+              $identityUploaded = !empty(
+                  $profile['identity_doc_uploaded']
+              );
+
+              $identityVerified = !empty(
+                  $profile['identity_doc_verified']
+              );
+
+              $identityType = (string) (
+                  $profile['identity_doc_type'] ?? ''
+              );
+
+              $identityReady =
+                  $identityUploaded && $identityType !== '';
+
+              if (!$identityReady) {
+                  $identityState = 'required';
+                  $identityLabel = 'Required';
+                  $identityMessage =
+                      'Complete your identity document in My Profile before checkout.';
+
+              } elseif ($identityVerified) {
+                  $identityState = 'verified';
+                  $identityLabel = 'Verified';
+                  $identityMessage =
+                      'Your identity document has been verified.';
+
+              } else {
+                  $identityState = 'pending';
+                  $identityLabel = 'Pending Verification';
+                  $identityMessage =
+                      'Your document will be reviewed by an administrator.';
+              }
+          ?>
+
+          <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start gap-6 max-[850px]:grid-cols-1 max-[850px]:gap-4">
+
+              <!-- Left Column -->
+              <div class="flex min-w-0 flex-col gap-5 max-[640px]:gap-4">
+
+                  <!-- Personal Information -->
+                  <div class="novaps-customer-group">
+
+                      <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+
+                          <h3 class="novaps-customer-heading m-0">
+                              Personal Information
+                          </h3>
+
+                          <a
+                              href="/pages/account.php"
+                              class="novaps-edit-profile"
+                          >
+                              <svg
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="1.8"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  aria-hidden="true"
+                              >
+                                  <path d="m16 3 5 5L8 21H3v-5Z"/>
+                                  <path d="m13 6 5 5"/>
+                              </svg>
+
+                              Edit Profile
+                          </a>
+
+                      </div>
+
+                      <div class="rounded-xl border border-slate-200 bg-white p-4 max-[640px]:p-3.5">
+
+                          <!-- Profile Header -->
+                          <div class="flex items-center gap-3 border-b border-slate-200 pb-3.5">
+
+                              <div
+                                  class="grid size-12 shrink-0 place-items-center rounded-full bg-indigo-50 font-display text-[17px] font-bold text-indigo-600 max-[640px]:size-10.5 max-[640px]:text-[15px]"
+                                  aria-hidden="true"
+                              >
+                                  <?= htmlspecialchars(
+                                      $initials,
+                                      ENT_QUOTES,
+                                      'UTF-8'
+                                  ) ?>
+                              </div>
+
+                              <div class="min-w-0 flex-1">
+
+                                  <strong class="block wrap-anywhere text-base font-semibold text-slate-900 max-[640px]:text-sm">
+                                      <?= htmlspecialchars(
+                                          $customerName ?: '-',
+                                          ENT_QUOTES,
+                                          'UTF-8'
+                                      ) ?>
+                                  </strong>
+
+                                  <span class="mt-0.75 block text-xs text-slate-500">NovaPS Customer</span>
+
+                              </div>
+
+                          </div>
+
+                          <!-- Contact Information -->
+                          <div class="grid gap-3 py-3.5">
+
+                              <!-- Phone -->
+                              <div class="novaps-profile-contact-item">
+
+                                  <svg
+                                      width="18"
+                                      height="18"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.7"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      aria-hidden="true"
+                                  >
+                                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2
+                                          19.79 19.79 0 0 1-8.63-3.07
+                                          19.5 19.5 0 0 1-6-6
+                                          19.79 19.79 0 0 1-3.07-8.67
+                                          A2 2 0 0 1 4.11 2h3
+                                          a2 2 0 0 1 2 1.72
+                                          12.84 12.84 0 0 0 .7 2.81
+                                          2 2 0 0 1-.45 2.11L8.09 9.91
+                                          a16 16 0 0 0 6 6l1.27-1.27
+                                          a2 2 0 0 1 2.11-.45
+                                          12.84 12.84 0 0 0 2.81.7
+                                          A2 2 0 0 1 22 16.92Z"/>
+                                  </svg>
+
+                                  <div>
+                                      <span>Phone Number (WA)</span>
+
+                                      <strong>
+                                          <?= htmlspecialchars(
+                                              $profile['phone'] ?: '-',
+                                              ENT_QUOTES,
+                                              'UTF-8'
+                                          ) ?>
+                                      </strong>
+                                  </div>
+
+                              </div>
+
+                              <!-- Email -->
+                              <div class="novaps-profile-contact-item">
+
+                                  <svg
+                                      width="18"
+                                      height="18"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.7"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      aria-hidden="true"
+                                  >
+                                      <rect
+                                          x="2"
+                                          y="4"
+                                          width="20"
+                                          height="16"
+                                          rx="2"
+                                      />
+                                      <path d="m2 6 10 7L22 6"/>
+                                  </svg>
+
+                                  <div>
+                                      <span>Email Address</span>
+
+                                      <strong>
+                                          <?= htmlspecialchars(
+                                              $profile['email'] ?: '-',
+                                              ENT_QUOTES,
+                                              'UTF-8'
+                                          ) ?>
+                                      </strong>
+                                  </div>
+
+                              </div>
+
+                          </div>
+
+                          <!-- Identity Status -->
+                          <div
+                              class="novaps-identity-summary"
+                              data-state="<?= $identityState ?>"
+                          >
+
+                              <div class="novaps-identity-icon">
+
+                                  <svg
+                                      width="21"
+                                      height="21"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      aria-hidden="true"
+                                  >
+                                      <path d="M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11Z"/>
+
+                                      <?php if ($identityState === 'verified'): ?>
+
+                                          <path d="m9 12 2 2 4-4"/>
+
+                                      <?php elseif ($identityState === 'pending'): ?>
+
+                                          <path d="M12 8v4l2 2"/>
+
+                                      <?php else: ?>
+
+                                          <path d="M12 8v4M12 16h.01"/>
+
+                                      <?php endif; ?>
+
+                                  </svg>
+
+                              </div>
+
+                              <div class="novaps-identity-content">
+
+                                  <strong>Identity Document</strong>
+
+                                  <div class="novaps-identity-meta">
+
+                                      <?php if ($identityType !== ''): ?>
+
+                                          <span>
+                                              <?= htmlspecialchars(
+                                                  $identityType,
+                                                  ENT_QUOTES,
+                                                  'UTF-8'
+                                              ) ?>
+                                          </span>
+
+                                      <?php endif; ?>
+
+                                      <span class="novaps-identity-badge">
+                                          <?= htmlspecialchars(
+                                              $identityLabel,
+                                              ENT_QUOTES,
+                                              'UTF-8'
+                                          ) ?>
+                                      </span>
+
+                                  </div>
+
+                                  <p>
+                                      <?= htmlspecialchars(
+                                          $identityMessage,
+                                          ENT_QUOTES,
+                                          'UTF-8'
+                                      ) ?>
+                                  </p>
+
+                              </div>
+
+                          </div>
+
+                      </div>
+
+                  </div>
+
+                  <!-- Delivery Address -->
+                  <div class="novaps-customer-group">
+
+                      <h3 class="novaps-customer-heading">
+                          Delivery Address
+                      </h3>
+
+                      <div class="grid gap-3">
+
+                          <!-- Address -->
+                          <div data-field>
+
+                              <label
+                                  for="address"
+                                  id="delivery-address-label"
+                                  class="novaps-customer-label"
+                              >
+                                  Address
+                              </label>
+
+                              <textarea
+                                  id="address"
+                                  name="address"
+                                  autocomplete="street-address"
+                                  maxlength="1000"
+                                  rows="2"
+                                  placeholder="Enter your delivery address"
+                                  class="novaps-customer-input"
+                              ><?= htmlspecialchars(
+                                  $profile['address'] ?? '',
+                                  ENT_QUOTES,
+                                  'UTF-8'
+                              ) ?></textarea>
+
+                              <p
+                                  id="delivery-address-hint"
+                                  class="novaps-customer-hint"
+                              >
+                                  Enter the complete delivery address.
+                              </p>
+
+                          </div>
+
+                          <!-- Landmark -->
+                          <div data-field>
+
+                              <label
+                                  for="landmark"
+                                  id="landmark-label"
+                                  class="novaps-customer-label"
+                              >
+                                  Landmark
+                                  <span>(Optional)</span>
+                              </label>
+
+                              <input
+                                  type="text"
+                                  id="landmark"
+                                  name="landmark"
+                                  maxlength="300"
+                                  class="novaps-customer-input"
+                                  placeholder="e.g. Black gate, near the entrance"
+                              />
+
+                              <p
+                                  id="landmark-hint"
+                                  class="novaps-customer-hint"
+                              >
+                                  Help our staff find your location more easily.
+                              </p>
+
+                          </div>
+
+                      </div>
+
+                  </div>
+
+              </div>
+              <!-- End Left Column -->
+
+
+              <!-- Right Column -->
+              <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4.5 max-[850px]:p-4 max-[640px]:p-3.5">
+
+                  <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+
+                      <h3 class="novaps-customer-heading m-0">
+                          Delivery Location
+                      </h3>
+
+                      <span class="rounded-[5px] bg-red-100 px-2 py-1 text-[11px] font-semibold text-red-700">
+                          Required
+                      </span>
+
+                  </div>
+
+                  <p class="mb-3 text-xs leading-[1.6] text-slate-500">
+                      Click the map, move the pin, or use your
+                      current location to set the delivery destination.
+                  </p>
+
+                  <!-- Map -->
+                  <div
+                      id="delivery-map"
+                      class="z-0 h-85 min-h-85 w-full
+                            rounded-[10px] border border-slate-300
+                            bg-slate-200
+                            max-[850px]:h-75 max-[850px]:min-h-75
+                            max-[640px]:h-65 max-[640px]:min-h-65"
+                      aria-label="Delivery location map"
+                  ></div>
+
+                  <!-- Map Actions -->
+                  <div class="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[360px]:grid-cols-1">
+
+                      <button
+                          type="button"
+                          id="use-current-location"
+                          class="novaps-map-locate"
+                      >
+                          <svg
+                              width="18"
+                              height="18"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.7"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                          >
+                              <circle cx="12" cy="12" r="7"/>
+                              <circle cx="12" cy="12" r="2"/>
+                              <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                          </svg>
+
+                          Use My Location
+                      </button>
+
+                      <button
+                          type="button"
+                          id="clear-delivery-pin"
+                          class="novaps-map-clear"
+                      >
+                          <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.7"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                          >
+                              <path d="M18 6 6 18M6 6l12 12"/>
+                          </svg>
+
+                          Clear Pin
+                      </button>
+
+                  </div>
+
+                  <!-- Location Status -->
+                  <div
+                      id="delivery-status-card"
+                      class="novaps-location-status"
+                      data-state="required"
+                  >
+
+                      <div class="novaps-location-status-icon">
+
+                          <svg
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.7"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                          >
+                              <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/>
+                              <circle cx="12" cy="10" r="2.5"/>
+                          </svg>
+
+                      </div>
+
+                      <div class="novaps-location-status-content">
+
+                          <strong id="delivery-status-title">
+                              Location Required
+                          </strong>
+
+                          <p
+                              id="delivery-location-status"
+                              role="status"
+                              aria-live="polite"
+                          >
+                              Please select your delivery location.
+                          </p>
+
+                          <p
+                              id="delivery-coordinates"
+                              hidden
+                          ></p>
+
+                      </div>
+
+                  </div>
+
+                  <!-- Hidden Coordinates -->
+                  <input
+                      type="hidden"
+                      id="delivery-latitude"
+                      name="delivery_latitude"
+                  />
+
+                  <input
+                      type="hidden"
+                      id="delivery-longitude"
+                      name="delivery_longitude"
+                  />
+
+                  <!-- Delivery Information -->
+                  <div class="novaps-delivery-info">
+
+                      <svg
+                          width="17"
+                          height="17"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                          aria-hidden="true"
+                      >
+                          <circle cx="12" cy="12" r="9"/>
+                          <path d="M12 11v5M12 8h.01"/>
+                      </svg>
+
+                      <p>
+                          Your selected location applies only to this order.
+                          Your saved profile address will not be changed.
+                      </p>
+
+                  </div>
+
+              </div>
+              <!-- End Right Column -->
+
+          </div>
+
+      </section>
+
+        <!-- Payment & Checkout -->
+        <section class="novaps-checkout-section mt-6 border border-slate-200 bg-white">
+
+            <h2 class="font-display font-bold text-black">
+                Payment &amp; Checkout
+            </h2>
+
+            <p class="mb-5 text-sm leading-[1.6] text-slate-500">
+                Choose your preferred payment method and review
+                your order before checkout.
+            </p>
+
+            <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start gap-6 max-[850px]:grid-cols-1 max-[850px]:gap-4">
+
+                <!-- Left Column: Payment Method -->
+                <div class="min-w-0">
+
+                    <fieldset class="min-w-0 border-0 p-0">
+
+                        <legend class="novaps-checkout-heading">
+                            Payment Method
+                        </legend>
+
+                        <div class="grid gap-3">
+
+                            <!-- QRIS -->
+                            <label class="novaps-payment-card">
+
+                                <input
+                                    type="radio"
+                                    name="payment_method"
+                                    value="QRIS"
+                                    checked
+                                    required
+                                />
+
+                                <div class="flex items-center gap-3">
+
+                                    <div class="novaps-payment-icon">
+
+                                        <svg
+                                            width="24"
+                                            height="24"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.7"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <rect x="3" y="3" width="6" height="6" rx="1"/>
+                                            <rect x="15" y="3" width="6" height="6" rx="1"/>
+                                            <rect x="3" y="15" width="6" height="6" rx="1"/>
+                                            <path d="M15 15h3v3h3v3h-6v-6Z"/>
+                                            <path d="M12 3v3M3 12h3M12 12h3M12 18v3M18 12h3"/>
+                                        </svg>
+
+                                    </div>
+
+                                    <div class="novaps-payment-name">
+                                        <strong>QRIS</strong>
+                                        <span>Digital Payment</span>
+                                    </div>
+
+                                    <span
+                                        class="novaps-payment-indicator"
+                                        aria-hidden="true"
+                                    ></span>
+
+                                </div>
+
+                                <p>
+                                    Scan the QR code and upload your
+                                    payment proof for verification.
+                                </p>
+
+                            </label>
+
+                            <!-- Cash -->
+                            <label class="novaps-payment-card">
+
+                                <input
+                                    type="radio"
+                                    name="payment_method"
+                                    value="Cash"
+                                    required
+                                />
+
+                                <div class="flex items-center gap-3">
+
+                                    <div class="novaps-payment-icon">
+
+                                        <svg
+                                            width="24"
+                                            height="24"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.7"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <rect x="2" y="5" width="20" height="14" rx="2"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                            <path d="M6 12h.01M18 12h.01"/>
+                                        </svg>
+
+                                    </div>
+
+                                    <div class="novaps-payment-name">
+                                        <strong>Cash</strong>
+                                        <span>Cash Payment</span>
+                                    </div>
+
+                                    <span
+                                        class="novaps-payment-indicator"
+                                        aria-hidden="true"
+                                    ></span>
+
+                                </div>
+
+                                <p>
+                                    Pay directly to NovaPS staff.
+                                    Your order requires payment confirmation.
+                                </p>
+
+                            </label>
+
+                        </div>
+
+                    </fieldset>
+
+                    <!-- Dynamic Payment Instructions -->
+                    <div class="novaps-payment-instructions">
+
+                        <div class="novaps-payment-instructions-icon">
+
+                            <svg
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.7"
+                                aria-hidden="true"
+                            >
+                                <circle cx="12" cy="12" r="9"/>
+                                <path d="M12 11v5M12 8h.01"/>
+                            </svg>
+
+                        </div>
+
+                        <div>
+
+                            <strong>Payment Instructions</strong>
+
+                            <p id="payment-instructions" aria-live="polite">
+                                You will be redirected to the QRIS payment
+                                page after checkout. Upload your payment
+                                proof before the payment deadline.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+                <!-- End Left Column -->
+
+
+                <!-- Right Column: Order Summary -->
+                <div
+                    id="summary"
+                    class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-5 max-[640px]:p-3.5"
+                >
+
+                    <div class="flex items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5">
+
+                        <h3 class="novaps-checkout-heading m-0">
+                            Order Summary
+                        </h3>
+
+                        <span id="summary-count" class="rounded-[5px] bg-indigo-100 px-2 py-1 text-[11px] font-semibold text-indigo-700">
+                            0 units
+                        </span>
+
+                    </div>
+
+                    <!-- Empty State -->
+                    <div
+                        id="summary-empty"
+                        class="novaps-summary-empty"
+                    >
+
+                        <svg
+                            width="30"
+                            height="30"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 7h12l2 14H4L6 7Z"/>
+                            <path d="M9 9V5a3 3 0 0 1 6 0v4"/>
+                        </svg>
+
+                        <strong>No rental units selected</strong>
+
+                        <p>
+                            Add a PlayStation console to your order.
+                        </p>
+
+                    </div>
+
+                    <!-- Rental Items -->
+                    <div
+                        id="summary-rows"
+                        class="grid"
+                    ></div>
+
+                    <!-- Price Breakdown -->
+                    <div class="grid gap-2.5 py-3.5">
+
+                        <div class="novaps-summary-line">
+                            <span>Delivery Schedule</span>
+
+                            <strong id="summary-schedule">
+                                Rent Now
+                            </strong>
+                        </div>
+
+                        <div class="novaps-summary-line">
+                            <span>Rental Subtotal</span>
+
+                            <strong id="summary-subtotal">
+                                Rp0
+                            </strong>
+                        </div>
+
+                        <div class="novaps-summary-line">
+
+                            <span>Payment Method</span>
+
+                            <strong id="summary-payment-method">
+                                QRIS
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Total Rental Cost -->
+                    <div class="novaps-summary-total">
+
+                        <div>
+
+                            <span>Rental Total</span>
+
+                            <small>Delivery fee not included.</small>
+
+                        </div>
+
+                        <strong id="summary-total">
+                            Rp0
+                        </strong>
+
+                    </div>
+
+                    <!-- Checkout Requirements -->
+                    <div class="my-4 grid gap-2">
+
+                        <div
+                            class="novaps-checkout-check"
+                            id="check-rental"
+                            data-ready="false"
+                        >
+                            <span
+                                class="novaps-check-symbol"
+                                aria-hidden="true"
+                            ></span>
+
+                            <span>
+                                <span>Rental units selected</span>
+                                <small class="novaps-check-state">
+                                    Required
+                                </small>
+                            </span>
+                        </div>
+
+                        <div
+                            class="novaps-checkout-check"
+                            id="check-identity"
+                            data-ready="false"
+                        >
+                            <span
+                                class="novaps-check-symbol"
+                                aria-hidden="true"
+                            ></span>
+
+                            <span>
+                                <span>Identity document completed</span>
+                                <small class="novaps-check-state">
+                                    Required
+                                </small>
+                            </span>
+                        </div>
+
+                        <div
+                            class="novaps-checkout-check"
+                            id="check-delivery"
+                            data-ready="false"
+                        >
+                            <span
+                                class="novaps-check-symbol"
+                                aria-hidden="true"
+                            ></span>
+
+                            <span>
+                                <span>Delivery location selected</span>
+                                <small class="novaps-check-state">
+                                    Required
+                                </small>
+                            </span>
+                        </div>
+
+                    </div>
+
+                    <!-- Error Message -->
+                    <p
+                        id="form-error"
+                        class="novaps-checkout-error"
+                        role="alert"
+                    ></p>
+
+                    <!-- Checkout Button -->
+                    <button
+                        type="submit"
+                        id="checkout"
+                        class="novaps-checkout-button"
+                        disabled
+                    >
+                        Proceed to Payment
+                    </button>
+
+                    <p
+                        id="checkout-hint"
+                        class="novaps-checkout-hint"
+                        aria-live="polite"
+                    ></p>
+
+                </div>
+                <!-- End Right Column -->
+
+            </div>
+
         </section>
-
-        <p
-          id="form-error"
-          role="alert"
-          class="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 empty:hidden"
-        ></p>
-        <div class="mt-6 flex items-center justify-between">
-          <a
-            href="/index.php"
-            class="btn border-2 border-slate-800 bg-white px-[25px] py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-800 hover:text-white"
-            >Back to home</a
-          >
-          <button
-            type="submit"
-            id="checkout"
-            disabled
-            class="btn btn-indigo px-6 py-2.5 text-base font-semibold"
-          >
-            Checkout
-          </button>
-        </div>
-        <p
-          id="checkout-hint"
-          aria-live="polite"
-          class="mt-2 text-right text-xs text-slate-500"
-        ></p>
+        
       </form>
-
-      <!-- One unit block (cloned by js/order-form.js) -->
-      <template id="unit-template">
-        <div data-unit-block class="mb-4">
-          <div class="mb-0.5 flex items-center justify-between">
-            <span data-unit-title class="text-base">Select a Unit</span>
-            <button
-              type="button"
-              data-remove-unit
-              hidden
-              aria-label="Remove this unit"
-              class="grid size-8 cursor-pointer place-items-center rounded-md text-slate-700 transition-all duration-150 hover:scale-110 hover:text-red-600 active:scale-90"
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
-              </svg>
-            </button>
-          </div>
-          <div role="radiogroup" class="grid gap-2">
-            <label
-              class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
-            >
-              <input type="radio" value="ps3" class="sr-only" />
-            <span>PS 3<span class="mx-2 text-slate-300">|</span>
-                <span data-price="ps3"><?= $prices['ps3'] !== null ? 'Rp' . number_format($prices['ps3'], 0, ',', '.') . '/day' : '— /day' ?>
-                </span>
-            </span>
-              <span data-available class="shrink-0 text-slate-800"></span>
-            </label>
-            <label
-              class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-4 text-base transition-all duration-150 hover:border-indigo-300 hover:shadow-sm active:scale-[.99] has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:disabled]:hover:border-slate-300 has-[:disabled]:hover:shadow-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-indigo-500/25"
-            >
-              <input type="radio" value="ps4" class="sr-only" />
-            <span>PS 4<span class="mx-2 text-slate-300">|</span>
-                <span data-price="ps4"><?= $prices['ps4'] !== null ? 'Rp' . number_format($prices['ps4'], 0, ',', '.') . '/day' : '— /day' ?></span>
-            </span>
-              <span data-available class="shrink-0 text-slate-800"></span>
-            </label>
-          </div>
-          <div class="mt-4">
-            <label class="mb-0.5 block text-base">Rental duration</label>
-            <select
-              data-duration
-              disabled
-              aria-label="Rental duration"
-              class="field-input h-12"
-            >
-              <option value="">-- day</option>
-              <option value="1">1 day</option>
-              <option value="2">2 days</option>
-              <option value="3">3 days</option>
-              <option value="4">4 days</option>
-              <option value="5">5 days</option>
-              <option value="6">6 days</option>
-              <option value="7">7 days</option>
-            </select>
-            <p class="mt-1 text-xs text-slate-500">Select PS3 or PS4 first to choose your rental duration</p>
-          </div>
-          <p
-            data-block-error
-            role="alert"
-            class="mt-1 text-[11px] text-red-600 empty:hidden"
-          ></p>
-        </div>
-      </template>
     </main>
     <script type="application/json" id="initial-order-data">
         <?= json_encode(

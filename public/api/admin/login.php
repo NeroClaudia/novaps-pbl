@@ -2,6 +2,8 @@
 
 require __DIR__ . '/../../../app/includes/bootstrap.php';
 
+header('Cache-Control: private, no-store');
+
 // 1. Pastikan metode HTTP adalah POST (405)
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_error('METHOD_NOT_ALLOWED', 'Metode HTTP tidak diizinkan. Gunakan metode POST', 405);
@@ -44,12 +46,13 @@ try {
     }
 
     // 5. Regenerasi session ID untuk mencegah session fixation
-    session_regenerate_id(true);
-
+    renew_auth_session();
+    
     $authData = [
         'user_id'   => (int) $user['user_id'],
         'full_name' => $user['full_name'],
-        'role'      => $user['role']
+        'role'      => $user['role'],
+        'password_fingerprint' => hash('sha256', $user['password_hash'])
     ];
 
     $_SESSION['auth'] = $authData;
@@ -57,7 +60,11 @@ try {
     // 6. Kirim respons sukses tanpa password_hash
     json_response([
         'success' => true,
-        'data'    => $authData
+        'data'    => [
+            'user_id' => $authData['user_id'],
+            'full_name' => $authData['full_name'],
+            'role' => $authData['role']
+        ]
     ]);
 
 } catch (PDOException $e) {

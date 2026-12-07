@@ -2,6 +2,8 @@
 
 require __DIR__ . '/../../../app/includes/bootstrap.php';
 
+header('Cache-Control: private, no-store');
+
 // 1. Hanya menerima POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_error('METHOD_NOT_ALLOWED', 'Gunakan method POST', 405);
@@ -97,7 +99,7 @@ try {
     }
 
     // 6.Regenerasi ID session
-    session_regenerate_id(true);
+    renew_auth_session();
 
     // 7. Simpan data autentikasi
     $authData = [

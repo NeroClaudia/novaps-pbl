@@ -1,0 +1,47 @@
+@import "tailwindcss" source(none);
+
+/* Component Imports */
+
+@import "./components/shared.css";
+@import "./components/customer.css";
+@import "./components/admin.css";
+@import "./components/admin/units.css";
+@import "./components/admin/users.css";
+@import "./components/admin/time-remaining.css";
+@import "./components/print.css";
+
+/* Source Detection */
+
+@source "../public/index.php";
+@source "../public/pages";
+@source "../public/admin";
+@source "../public/assets/js";
+@source "../app/partials";
+
+/* Design Tokens */
+
+@theme {
+    --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Poppins", "Inter", ui-sans-serif, sans-serif;
+    --color-tip: #0b2a5f;
+}
+
+/* Global Base Styling */
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

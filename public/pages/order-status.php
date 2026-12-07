@@ -54,6 +54,7 @@ function order_status_label(array $booking): string
             count(array_unique($booking['rental_statuses'])) === 1 &&
             $booking['rental_statuses'][0] === 'Returned'
                 => 'Returned',
+            $booking['fulfillment_status'] === 'Confirmed' => 'Confirmed',
             default => 'Payment Verified'
         },
         'Expired', 'Cancelled' => 'Canceled',
@@ -71,7 +72,7 @@ function order_status_color(array $booking): string
         'Rented', 'Returned', 'Payment Verified' => '#16a34a',
         'Waiting Cash Verification' => '#d97706',
         'Not Paid' => '#d97706',
-        'Waiting Verification' => '#6366f1',
+        'Waiting Verification', 'Confirmed' => '#6366f1',
         'Canceled', 'Rejected' => '#dc2626',
         default => '#64748b'
     };
@@ -81,6 +82,7 @@ $tabs = [
     'all' => 'All',
     'not-paid' => 'Not paid',
     'pending' => 'Pending',
+    'confirmed' => 'Confirmed',
     'shipped' => 'Shipped',
     'complete' => 'Complete',
     'canceled' => 'Canceled',
@@ -98,8 +100,7 @@ $tabs = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/order-status.css">
-    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <style>
@@ -201,11 +202,34 @@ $tabs = [
                                 ) ?>
                             </p>
 
-                            <p class="text-[13px] break-words text-slate-500">
+                            <p class="text-[13px] wrap-break-word text-slate-500">
                                 <?= order_status_escape(
                                     implode(', ', $unitDescriptions)
                                 ) ?>
                                 · <?= order_status_escape($booking['address']) ?>
+                            </p>
+
+                            <p
+                                class="text-[13px] font-medium text-indigo-600"
+                            >
+                                <?php if ($booking['scheduled_at'] !== null): ?>
+
+                                    Pre-order ·
+                                    <?= order_status_escape(
+                                        (new DateTimeImmutable(
+                                            $booking['scheduled_at']
+                                        ))
+                                        ->setTimezone(
+                                            new DateTimeZone('Asia/Jakarta')
+                                        )
+                                        ->format('d M Y, H:i')
+                                    ) ?> WIB
+
+                                <?php else: ?>
+
+                                    Rent Now
+
+                                <?php endif; ?>
                             </p>
 
                             <p class="text-[13px] text-slate-500">
@@ -226,7 +250,7 @@ $tabs = [
                                 ) ?>
                             </p>
 
-                            <p class="text-[12px] text-slate-400">
+                            <p class="text-xs text-slate-400">
                                 <?= order_status_escape($code) ?>
                             </p>
 
@@ -312,7 +336,7 @@ $tabs = [
 
         <div
             id="empty-state"
-            class="flex flex-col items-center gap-4 pt-[100px] text-center"
+            class="flex flex-col items-center gap-4 pt-25 text-center"
             <?= count($bookings) > 0 ? 'hidden' : '' ?>
         >
             <p
@@ -326,7 +350,7 @@ $tabs = [
             <a
                 id="empty-cta"
                 href="/pages/order-form.php"
-                class="btn btn-indigo px-[25px] font-semibold"
+                class="btn btn-indigo px-6.25 font-semibold"
             >
                 Order Now
             </a>
@@ -341,10 +365,10 @@ $tabs = [
         aria-modal="true"
         aria-labelledby="cancelTitle"
         aria-hidden="true"
-        class="group invisible fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-6 opacity-0 transition-all duration-200 data-[open]:visible data-[open]:opacity-100"
+        class="group invisible fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-6 opacity-0 transition-all duration-200 data-open:visible data-open:opacity-100"
     >
         <div
-            class="w-full max-w-[420px] rounded-xl bg-white px-7 pb-7 pt-8"
+            class="w-full max-w-105 rounded-xl bg-white px-7 pb-7 pt-8"
         >
             <h2 id="cancelTitle"
                 class="font-display text-2xl font-bold">
@@ -397,7 +421,7 @@ $tabs = [
                 <button
                     type="button"
                     id="keepOrder"
-                    class="btn btn-ghost flex-1 px-0 py-[11px] text-base"
+                    class="btn btn-ghost flex-1 px-0 py-2.75 text-base"
                 >
                     Keep order
                 </button>
@@ -405,7 +429,7 @@ $tabs = [
                 <button
                     type="button"
                     id="confirmCancel"
-                    class="btn flex-1 bg-red-600 px-0 py-[11px] text-base text-white"
+                    class="btn flex-1 bg-red-600 px-0 py-2.75 text-base text-white"
                 >
                     Cancel order
                 </button>

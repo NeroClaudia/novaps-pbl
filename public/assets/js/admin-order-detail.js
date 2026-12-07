@@ -17,6 +17,22 @@ window.NovaOrderDetail = (() => {
       maximumFractionDigits: 0
     }).format(Number(value) || 0);
 
+  function formatSchedule(value) {
+    if (!value) return "—";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "—";
+    }
+
+    return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        dateStyle: "medium",
+        timeStyle: "short"
+    }).format(date) + " WIB";
+}
+
   let onChanged = async () => {};
 
   function setOnChanged(callback) {
@@ -179,6 +195,135 @@ window.NovaOrderDetail = (() => {
     }
   }
 
+  function renderShippingAction(booking) {
+      if (
+          booking.fulfillment_status !== "Confirmed" ||
+          booking.payment?.status !== "Paid"
+      ) {
+          return;
+      }
+
+      const panel = document.createElement("div");
+
+      panel.className =
+          "mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4";
+
+      const heading = document.createElement("h3");
+
+      heading.className =
+          "mb-2 font-semibold text-slate-800";
+
+      heading.textContent = "Shipping Schedule";
+
+      const message = document.createElement("p");
+
+      message.className =
+          "mb-3 text-sm text-slate-600";
+
+      const button = document.createElement("button");
+
+      button.type = "button";
+
+      button.className =
+          "btn btn-indigo px-4 py-2 text-sm font-semibold";
+
+      button.textContent = "Ship Order";
+
+      const canShip = Boolean(
+          booking.verification?.can_ship
+      );
+
+      button.disabled = !canShip;
+
+      if (!canShip) {
+
+          if (
+              booking.shipping_available_at &&
+              Date.now() < new Date(
+                  booking.shipping_available_at
+              ).getTime()
+          ) {
+              message.textContent =
+                  "Pesanan dapat dikirim mulai " +
+                  formatSchedule(
+                      booking.shipping_available_at
+                  ) +
+                  ". Buka kembali detail pesanan saat jadwal tiba.";
+
+          } else {
+              message.textContent =
+                  "Pesanan belum memenuhi persyaratan pengiriman.";
+          }
+
+      } else if (booking.scheduled_at) {
+
+          message.textContent =
+              "Jadwal pengiriman: " +
+              formatSchedule(booking.scheduled_at) +
+              ". Pastikan seluruh perangkat siap dikirim.";
+
+      } else {
+
+          message.textContent =
+              "Pembayaran telah diverifikasi. " +
+              "Pesanan dapat segera dikirim.";
+      }
+
+      button.addEventListener("click", async () => {
+          if (button.disabled) return;
+
+          const confirmed = await Popup.confirm(
+              `Pastikan seluruh perangkat booking ` +
+              `${booking.booking_code} siap dikirim kepada customer.`,
+              {
+                  title: "Ship Order?",
+                  confirmText: "Ship Order",
+                  cancelText: "Cancel"
+              }
+          );
+
+          if (
+              !confirmed ||
+              button.disabled ||
+              !button.isConnected ||
+              !modal.hasAttribute("data-open")
+          ) {
+              return;
+          }
+
+          button.disabled = true;
+          button.textContent = "Shipping...";
+
+          try {
+              await postAdmin("bookings/ship.php", {
+                  booking_id: booking.booking_id,
+                  shipping_confirmed: true
+              });
+
+              closeModal();
+
+              await onChanged();
+
+          } catch (error) {
+              await Popup.error(
+                  error.message,
+                  "Shipping Failed"
+              );
+
+              button.disabled = false;
+              button.textContent = "Ship Order";
+          }
+      });
+
+      panel.append(
+          heading,
+          message,
+          button
+      );
+
+      modalActions.appendChild(panel);
+  }
+
   function renderDeliveryMap(booking) {
     destroyDeliveryMap();
 
@@ -220,10 +365,7 @@ window.NovaOrderDetail = (() => {
     heading.textContent = "Titik Pengiriman Customer";
 
     const mapElement = document.createElement("div");
-    mapElement.style.height = "260px";
-    mapElement.style.width = "100%";
-    mapElement.style.borderRadius = "8px";
-    mapElement.style.zIndex = "0";
+    mapElement.className = "admin-delivery-map";
 
     const coordinates = document.createElement("p");
     coordinates.className = "mt-2 text-xs text-slate-500";
@@ -305,50 +447,92 @@ window.NovaOrderDetail = (() => {
     return result.data;
   }
 
-  function renderDeliveryAction(booking) {
-    if (!booking.verification?.can_deliver) return;
+
+function renderDeliveryAction(booking) {
+    if (
+        booking.fulfillment_status !== "Shipped" ||
+        booking.payment?.status !== "Paid"
+    ) {
+        return;
+    }
+
+    if (!booking.verification?.can_deliver) {
+        const message = document.createElement("p");
+
+        message.className =
+            "mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600";
+
+        if (
+            booking.scheduled_at &&
+            Date.now() < new Date(booking.scheduled_at).getTime()
+        ) {
+            message.textContent =
+                "Rental dapat diaktifkan mulai " +
+                formatSchedule(booking.scheduled_at) +
+                ". Buka kembali detail pesanan saat jadwal tiba.";
+        } else {
+            message.textContent =
+                "Pesanan belum memenuhi persyaratan aktivasi rental.";
+        }
+
+        modalActions.appendChild(message);
+        return;
+    }
 
     const button = document.createElement("button");
 
     button.type = "button";
-    button.className = "btn btn-indigo px-4 py-2 text-sm font-semibold";
+
+    button.className =
+        "btn btn-indigo px-4 py-2 text-sm font-semibold";
+
     button.textContent = "Konfirmasi Perangkat Diterima";
 
     button.addEventListener("click", async () => {
-      const confirmed = await Popup.confirm(`Pastikan perangkat booking ${booking.booking_code} ` 
-          + "sudah diterima customer. Lanjutkan?", 
-          {
-            title: "Confirm Delivery",
-            confirmText: "Confirm Delivery",
-            cancelText: "Cancel"
-          }
+        const confirmed = await Popup.confirm(
+            `Pastikan perangkat booking ${booking.booking_code} ` +
+            "sudah diterima customer. Lanjutkan?",
+            {
+                title: "Confirm Delivery",
+                confirmText: "Confirm Delivery",
+                cancelText: "Cancel"
+            }
         );
 
-      if (!confirmed || button.disabled || !button.isConnected || !modal.hasAttribute("data-open")) {
-        return;
-      } 
+        if (
+            !confirmed ||
+            button.disabled ||
+            !button.isConnected ||
+            !modal.hasAttribute("data-open")
+        ) {
+            return;
+        }
 
-      button.disabled = true;
-      button.textContent = "Memproses...";
+        button.disabled = true;
+        button.textContent = "Memproses...";
 
-      try {
-        await postAdmin("bookings/deliver.php", {
-          booking_id: booking.booking_id,
-          delivery_confirmed: true
-        });
+        try {
+            await postAdmin("bookings/deliver.php", {
+                booking_id: booking.booking_id,
+                delivery_confirmed: true
+            });
 
-        closeModal();
-        await onChanged();
+            closeModal();
+            await onChanged();
 
-      } catch (error) {
-        await Popup.error(error.message, "Delivery Confirmation Failed");
-        button.disabled = false;
-        button.textContent = "Konfirmasi Perangkat Diterima";
-      }
+        } catch (error) {
+            await Popup.error(
+                error.message,
+                "Delivery Confirmation Failed"
+            );
+
+            button.disabled = false;
+            button.textContent = "Konfirmasi Perangkat Diterima";
+        }
     });
 
     modalActions.appendChild(button);
-  }
+}
 
   async function openBooking(bookingId) {
     const result = await getJSON(
@@ -360,6 +544,22 @@ window.NovaOrderDetail = (() => {
     modalActions.replaceChildren();
 
     addDetailRow(modalBody, "Booking", booking.booking_code);
+
+      addDetailRow(
+      modalBody,
+      "Booking Type",
+      booking.scheduled_at
+          ? "Pre-order"
+          : "Rent Now"
+      );
+
+      addDetailRow(
+          modalBody,
+          "Scheduled Delivery",
+          booking.scheduled_at
+              ? formatSchedule(booking.scheduled_at)
+              : "As soon as possible"
+      );
 
     addDetailRow(
         modalBody,
@@ -397,6 +597,23 @@ window.NovaOrderDetail = (() => {
       "Pengiriman",
       booking.fulfillment_status
     );
+
+    if (booking.shipped_at) {
+    addDetailRow(
+        modalBody,
+        "Dispatched At",
+        formatSchedule(booking.shipped_at)
+      );
+    }
+
+    if (booking.completed_at) {
+        addDetailRow(
+            modalBody,
+            "Delivered At",
+            formatSchedule(booking.completed_at)
+        );
+    }
+    
     addDetailRow(
       modalBody,
       "Total",
@@ -469,6 +686,7 @@ window.NovaOrderDetail = (() => {
       payment: paymentDocument
     });
 
+    renderShippingAction(booking);
     renderDeliveryAction(booking);
     renderRejectAction(booking);
 

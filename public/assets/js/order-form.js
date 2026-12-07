@@ -7,30 +7,23 @@
   const API_BASE = "/api";
 
   const form = document.getElementById("order-form");
-  const unitsEl = document.getElementById("units");
-  const template = document.getElementById("unit-template");
-  const addWrap = document.getElementById("add-unit-wrap");
   const checkout = document.getElementById("checkout");
   const hint = document.getElementById("checkout-hint");
   const formError = document.getElementById("form-error");
   const summary = document.getElementById("summary");
   const summaryRows = document.getElementById("summary-rows");
+  const summaryEmpty = document.getElementById("summary-empty");
+  const summaryCount = document.getElementById("summary-count");
+  const summarySubtotal = document.getElementById("summary-subtotal");
+  const summaryTotal = document.getElementById("summary-total");
+  const summaryPaymentMethod = document.getElementById("summary-payment-method");
+  const paymentInstructions = document.getElementById("payment-instructions");
   const deliveryAddress = document.getElementById("address");
   const deliveryLandmark = document.getElementById("landmark");
   const deliveryLatitude = document.getElementById("delivery-latitude");
   const deliveryLongitude = document.getElementById("delivery-longitude");
 
-  if (!form || !template) {
-    console.error("Elemen Order Form tidak lengkap.", {
-      form,
-      template
-    });
-    return;
-  }
-
-  const blocks = [];
-
-  let availabilityRequest = 0;
+  if (!form) return;
 
   // Informasi customer hanya untuk tampilan.
   // Backend mengambil data customer dari session PHP.
@@ -46,9 +39,6 @@
     formError.style.whiteSpace = "pre-line";
   }
 
-  let addressDraft = deliveryAddress.value;
-  let mapDraft = "";
-
   async function getAPI(path) {
     const response = await fetch(`${API_BASE}/${path}`, {
       credentials: "same-origin",
@@ -63,55 +53,6 @@
 
     return result.data;
   }
-  
-
-function loadIdentityPreview() {
-    const upload = form.querySelector("[data-upload]");
-    const preview = upload?.querySelector("img");
-    const customerHint = document.getElementById("customer-hint");
-
-    if (!upload || !preview || !customerHint) return;
-
-    upload.style.cursor = "default";
-    upload.removeAttribute("data-has-image");
-
-    preview.removeAttribute("src");
-    preview.style.display = "none";
-
-    if (!customer.identity_doc_uploaded) {
-        customerHint.textContent =
-            "ID Card belum diunggah. Silakan unggah melalui My Account.";
-
-        return;
-    }
-
-    preview.onload = () => {
-        preview.classList.remove("hidden");
-        preview.style.display = "block";
-        preview.style.width = "100%";
-        preview.style.height = "100%";
-        preview.style.objectFit = "contain";
-
-        upload.setAttribute("data-has-image", "");
-        upload.style.minHeight = "160px";
-    };
-
-    preview.onerror = () => {
-        preview.style.display = "none";
-        upload.removeAttribute("data-has-image");
-        upload.style.minHeight = "";
-
-        customerHint.textContent =
-            "Foto ID Card gagal ditampilkan. Silakan cek My Account.";
-    };
-
-    preview.src =
-        `${API_BASE}/me/profile.php?image=1&t=${Date.now()}`;
-
-    customerHint.textContent = customer.identity_doc_verified
-        ? "ID Card sudah diverifikasi oleh admin."
-        : "ID Card sudah diunggah. Admin akan memverifikasinya bersama pembayaran.";
-}
 
   async function postAPI(path, body) {
     const response = await fetch(`${API_BASE}/${path}`, {
@@ -132,20 +73,82 @@ function loadIdentityPreview() {
     return result.data;
   }
 
-  function unitOf(block) {
-    const selected = block.querySelector(
-        'input[type="radio"]:checked'
-    );
+  /* =========================================
+     Rental Shopping Cart
+     ========================================= */
 
-    return selected ? selected.value : "";
+  // Mengikuti validasi backend create.php.
+  const MAX_UNITS = 2;
+  const MAX_DAYS = 7;
+
+  const $ = id => document.getElementById(id);
+
+  const consoleCards = Array.from(
+    form.querySelectorAll("[data-console]")
+  );
+
+  const selectedConsoleEl = $("selected-console");
+  const quantityInput = $("rental-quantity");
+  const quantityMinus = $("quantity-minus");
+  const quantityPlus = $("quantity-plus");
+
+  const durationInput = $("rental-duration");
+  const configHint = $("rental-config-hint");
+  const subtotalEl = $("rental-subtotal");
+  const addButton = $("add-to-order");
+
+  const cartEl = $("rental-cart");
+  const cartEmpty = $("cart-empty");
+  const cartCount = $("cart-count");
+  const cartTotal = $("cart-total");
+  const cartTotalWrap = $("cart-total-wrap");
+
+  const scheduledDate = $("scheduled-date");
+  const scheduledTime = $("scheduled-time");
+
+  const scheduleTimeField = $("schedule-time-field");
+  const scheduleMode = $("schedule-mode");
+  const scheduleHint = $("schedule-hint");
+
+  const cartSchedule = $("cart-schedule");
+  const summarySchedule = $("summary-schedule");
+    
+  const cart = [];
+
+  let cartScheduleDate = null;
+  let cartScheduledAt = null;
+
+  let selectedConsole = "";
+  let quantity = 1;
+  let submitting = false;
+
+  let loadingAvailability = false;
+  let availabilityRequest = 0;
+  let availabilityFailed = false;
+
+  const inventory = {
+    ps3: [],
+    ps4: []
+  };
+
+
+  /* =========================================
+     Formatting
+     ========================================= */
+
+  function money(value) {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0
+    }).format(Number(value) || 0);
   }
 
-  function daysOf(block) {
-    return Number(
-        block.querySelector("[data-duration]").value
-    );
+  function consoleName(category) {
+    return category === "ps3"
+      ? "PlayStation 3"
+      : "PlayStation 4";
   }
-
 
   function getCurrentWIB() {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -160,429 +163,1210 @@ function loadIdentityPreview() {
     }).formatToParts(new Date());
 
     const values = Object.fromEntries(
-        parts.map(part => [part.type, part.value])
+      parts.map(part => [part.type, part.value])
     );
 
     return (
-        `${values.year}-${values.month}-${values.day}` +
-        `T${values.hour}:${values.minute}:${values.second}`
+      `${values.year}-${values.month}-${values.day}` +
+      `T${values.hour}:${values.minute}:${values.second}`
     );
   }
 
-  function renumber() {
-    blocks.forEach((block, index) => {
-      block.querySelector("[data-unit-title]").textContent =
-          blocks.length > 1
-              ? `Select a Unit #${index + 1}`
-              : "Select a Unit";
 
-      block.querySelector("[data-remove-unit]").hidden =
-          index === 0;
 
-      block.querySelectorAll('input[type="radio"]').forEach(
-          radio => {
-            radio.name = `unit-${index + 1}`;
-          }
-      );
-    });
+/* =========================================
+   Rental Schedule
+   ========================================= */
 
-    addWrap.hidden = blocks.length >= 2;
+function getTodayWIB() {
+    return getCurrentWIB().slice(0, 10);
+}
+
+function isDateValid() {
+    const date = scheduledDate.value;
+    const today = getTodayWIB();
+
+    return (
+        Boolean(date) &&
+        scheduledDate.validity.valid &&
+        date >= today &&
+        date >= scheduledDate.min &&
+        date <= scheduledDate.max
+    );
+}
+
+function isPreOrder() {
+    return (
+        isDateValid() &&
+        scheduledDate.value > getTodayWIB()
+    );
+}
+
+function getScheduledAt() {
+    if (!isPreOrder()) return null;
+
+    const date = scheduledDate.value;
+    const time = scheduledTime.value;
+
+    const validTime =
+        Boolean(time) &&
+        Array.from(scheduledTime.options).some(
+            option => option.value === time
+        );
+
+    if (!validTime) {
+        return null;
+    }
+
+    return `${date}T${time}:00`;
+}
+
+function isScheduleReady() {
+    if (cart.length > 0 && (cartScheduleDate !== scheduledDate.value || cartScheduledAt !== getScheduledAt())) {
+      return false;
+    }
+
+    if (!isDateValid()) {
+        return false;
+    }
+
+    return !isPreOrder() ||
+        getScheduledAt() !== null;
+}
+
+function getRentalStartTime() {
+    if (!isScheduleReady()) {
+        return null;
+    }
+
+    return isPreOrder()
+        ? getScheduledAt()
+        : getCurrentWIB();
+}
+
+
+/* =========================================
+   Schedule Formatting
+   ========================================= */
+
+function formatRentalSchedule() {
+    if (!isDateValid()) {
+        return "Select a valid delivery date";
+    }
+
+    if (!isPreOrder()) {
+        return "Rent Now — ASAP";
+    }
+
+    const schedule = getScheduledAt();
+
+    if (!schedule) {
+        return "Select delivery time";
+    }
+
+    const date = new Date(`${schedule}+07:00`);
+
+    return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+    }).format(date) + " WIB";
+}
+
+/* =========================================
+   Schedule Rendering
+   ========================================= */
+
+function renderRentalSchedule() {
+    const dateValid = isDateValid();
+    const preOrder = isPreOrder();
+
+    const locked =
+        submitting || cart.length > 0;
+
+    scheduledDate.disabled = locked;
+
+    // Delivery time is only needed
+    // for future-date reservations.
+    scheduleTimeField.hidden = !preOrder;
+
+    scheduledTime.disabled =
+        !preOrder || locked;
+
+    scheduledTime.required = preOrder;
+
+    if (!dateValid) {
+
+        scheduleMode.textContent =
+            "Select Date";
+
+        scheduleMode.dataset.mode =
+            "invalid";
+
+    } else if (preOrder) {
+
+        scheduleMode.textContent =
+            "Pre-order";
+
+        scheduleMode.dataset.mode =
+            "scheduled";
+
+    } else {
+
+        scheduleMode.textContent =
+            "Rent Now";
+
+        scheduleMode.dataset.mode =
+            "now";
+    }
+
+    // Inform the customer about the current schedule.
+    if (!dateValid) {
+        scheduleHint.textContent =
+            "Select a valid delivery date. " +
+            "Reload the page if the date has expired.";
+
+    } else if (cart.length > 0 && !isScheduleReady()) {
+      scheduleHint.textContent =
+          "Your rental schedule has changed or expired. " +
+          "Remove all rental units and select a new schedule.";
+          
+    }else if (cart.length > 0) {
+        scheduleHint.textContent =
+            "Remove all rental units to change your schedule.";
+
+    } else if (preOrder && !getScheduledAt()) {
+        scheduleHint.textContent =
+            "Select your preferred delivery time.";
+
+    } else if (preOrder) {
+        scheduleHint.textContent =
+            "Availability is checked for your selected schedule. " +
+            "QRIS payment is required.";
+
+    } else {
+        scheduleHint.textContent =
+            "Same-day rental. Your order will be delivered " +
+            "as soon as possible.";
+    }
+
+    const label = formatRentalSchedule();
+
+    cartSchedule.textContent = label;
+    summarySchedule.textContent = label;
+}
+
+
+/* =========================================
+   Schedule Change
+   ========================================= */
+
+function handleScheduleChange() {
+    if (submitting || cart.length > 0) {
+        return;
+    }
+
+    quantity = 1;
+
+    if (isPreOrder()) {
+
+        // Pre-orders only support QRIS.
+        const qrisInput = form.querySelector(
+            'input[name="payment_method"][value="QRIS"]'
+        );
+
+        if (qrisInput) {
+            qrisInput.checked = true;
+        }
+
+    } else {
+
+        // Clear an unused scheduled delivery time.
+        scheduledTime.value = "";
+    }
+
+    showMessage("");
+
+    updateAvailability();
+}
+
+
+  function getDuration() {
+    return Number(durationInput.value);
   }
 
-  function addBlock() {
-    const block = template.content.firstElementChild.cloneNode(true);
+  function getTotal() {
+    return cart.reduce(
+      (sum, item) => sum + item.price * item.days,
+      0
+    );
+  }
 
-    unitsEl.appendChild(block);
-    blocks.push(block);
+  /* =========================================
+     Available Inventory
+     ========================================= */
 
-    block.addEventListener("change", () => {
+  async function fetchAvailable(category, days, startTime) {
+    const params = new URLSearchParams({
+      start_time: startTime,
+      duration_days: String(days),
+      category: category.toUpperCase()
+    });
+
+    const devices = await getAPI(
+      `devices/available.php?${params.toString()}`
+    );
+
+    return devices
+      .map(device => ({
+        device_id: Number(device.device_id),
+        price: Number(device.price_per_day),
+        category
+      }))
+      .filter(device =>
+        Number.isInteger(device.device_id) &&
+        device.device_id > 0 &&
+        Number.isFinite(device.price) &&
+        device.price > 0
+      )
+      .sort((a, b) =>
+        a.price - b.price ||
+        a.device_id - b.device_id
+      );
+  }
+
+  function availableUnits(category) {
+    const usedIds = new Set(
+      cart.map(item => item.device_id)
+    );
+
+    return inventory[category].filter(
+      device => !usedIds.has(device.device_id)
+    );
+  }
+
+  function remainingCapacity() {
+    return Math.max(0, MAX_UNITS - cart.length);
+  }
+
+  function maximumQuantity() {
+    if (!selectedConsole) return 0;
+
+    return Math.min(
+      remainingCapacity(),
+      availableUnits(selectedConsole).length
+    );
+  }
+
+  function selectedDevices() {
+    if (!selectedConsole) return [];
+
+    return availableUnits(selectedConsole)
+      .slice(0, quantity);
+  }
+
+
+  /* =========================================
+     Console Cards
+     ========================================= */
+
+  function renderConsoleCards() {
+    consoleCards.forEach(card => {
+      const category = card.dataset.console;
+
+      const priceEl = card.querySelector("[data-price]");
+      const stockEl = card.querySelector("[data-stock]");
+
+      const available = availableUnits(category);
+      const count = available.length;
+
+      card.setAttribute(
+        "aria-pressed",
+        String(category === selectedConsole)
+      );
+
+      card.disabled = submitting;
+
+      if (priceEl) {
+        priceEl.textContent = count > 0
+          ? money(available[0].price)
+          : "—";
+      }
+
+      if (!stockEl) return;
+
+      if (!isScheduleReady()) {
+        stockEl.textContent = "Select schedule";
+        stockEl.dataset.state = "loading";
+
+      } else if (loadingAvailability) {
+        stockEl.textContent = "Checking...";
+
+      } else if (count === 0) {
+        stockEl.textContent = "Out of stock";
+        stockEl.dataset.state = "empty";
+
+      } else {
+        stockEl.textContent = `${count} available`;
+
+        stockEl.dataset.state = count <= 5
+          ? "low"
+          : "available";
+      }
+    });
+  }
+
+  consoleCards.forEach(card => {
+    card.addEventListener("click", () => {
+      if (submitting) return;
+
+      selectedConsole = card.dataset.console;
+      quantity = 1;
+
+      refresh();
+    });
+  });
+
+
+  /* =========================================
+     Rental Configuration
+     ========================================= */
+
+  function renderConfiguration() {
+    const maxQuantity = maximumQuantity();
+    const days = getDuration();
+
+    if (maxQuantity > 0) {
+      quantity = Math.min(
+        Math.max(1, quantity),
+        maxQuantity
+      );
+    } else {
+      quantity = 1;
+    }
+
+    quantityInput.value = String(quantity);
+
+    selectedConsoleEl.textContent = selectedConsole
+      ? consoleName(selectedConsole)
+      : "Select a console to continue";
+
+    const ready =
+      Boolean(selectedConsole) &&
+      isScheduleReady() &&
+      !loadingAvailability &&
+      !availabilityFailed &&
+      !submitting &&
+      maxQuantity > 0;
+
+    quantityMinus.disabled = !ready || quantity <= 1;
+
+    quantityPlus.disabled =
+      !ready || quantity >= maxQuantity;
+
+    durationInput.disabled = submitting;
+
+    const devices = selectedDevices();
+
+    const validDuration =
+      Number.isInteger(days) &&
+      days >= 1 &&
+      days <= MAX_DAYS;
+
+    const canAdd =
+      ready &&
+      validDuration &&
+      devices.length === quantity;
+
+    const subtotal = canAdd
+      ? devices.reduce(
+          (sum, device) => sum + device.price * days,
+          0
+        )
+      : 0;
+
+    subtotalEl.textContent = money(subtotal);
+
+    addButton.disabled = !canAdd;
+
+    if (!isScheduleReady()) {
+      configHint.textContent = "Select your delivery date and time first.";
+
+    } else if (remainingCapacity() === 0) {
+      configHint.textContent =
+        "Choose a PlayStation console above.";
+
+    } else if (loadingAvailability) {
+      configHint.textContent =
+        "Checking available units...";
+
+    } else if (availabilityFailed) {
+      configHint.textContent =
+        "Unable to check stock. Please try again.";
+
+    } else if (maxQuantity === 0) {
+      configHint.textContent =
+        "No units are available for this rental duration.";
+
+    } else {
+      configHint.textContent =
+        `You can add up to ${maxQuantity} unit(s).`;
+    }
+  }
+
+  quantityMinus.addEventListener("click", () => {
+    if (submitting || quantityMinus.disabled) return;
+
+    quantity = Math.max(1, quantity - 1);
+
+    renderConfiguration();
+  });
+
+  quantityPlus.addEventListener("click", () => {
+    if (submitting || quantityPlus.disabled) return;
+
+    quantity = Math.min(
+      quantity + 1,
+      maximumQuantity()
+    );
+
+    renderConfiguration();
+  });
+
+  durationInput.addEventListener("change", () => {
+    if (submitting) return;
+
+    quantity = 1;
+
+    updateAvailability();
+  });
+
+  scheduledDate.addEventListener("change", handleScheduleChange);
+
+  scheduledTime.addEventListener("change", handleScheduleChange);
+
+
+  /* =========================================
+     Add to Cart
+     ========================================= */
+  addButton.addEventListener("click", () => {
+      if (
+          submitting ||
+          addButton.disabled ||
+          loadingAvailability ||
+          !isScheduleReady() ||
+          availabilityFailed
+      ) {
+          return;
+      }
+
+      const days = getDuration();
+      const devices = selectedDevices();
+
+      if (
+          !Number.isInteger(days) ||
+          days < 1 ||
+          days > MAX_DAYS ||
+          devices.length !== quantity ||
+          cart.length + devices.length > MAX_UNITS
+      ) {
+          return;
+      }
+
+      // Save the schedule when adding the first unit.
+      if (cart.length === 0) {
+          cartScheduleDate = scheduledDate.value;
+          cartScheduledAt = getScheduledAt();
+      }
+
+      for (const device of devices) {
+          cart.push({
+              device_id: device.device_id,
+              unit: selectedConsole,
+              days,
+              price: device.price
+          });
+      }
+
+      quantity = 1;
+
+      showMessage("");
+
+      renderCart();
+      refresh();
+  });
+
+
+  /* =========================================
+     Render Cart
+     ========================================= */
+
+  function createCartItem(item, index) {
+    const row = document.createElement("div");
+    row.className = "novaps-cart-item";
+
+    const icon = document.createElement("div");
+    icon.className = "novaps-cart-icon";
+    icon.textContent = item.unit.toUpperCase();
+
+    const details = document.createElement("div");
+    details.className = "novaps-cart-details";
+
+    const name = document.createElement("strong");
+    name.textContent = consoleName(item.unit);
+
+    const description = document.createElement("p");
+
+    description.textContent =
+      `1 unit · ${item.days} ` +
+      `${item.days === 1 ? "day" : "days"}`;
+
+    const dailyPrice = document.createElement("p");
+    dailyPrice.textContent = `${money(item.price)}/day`;
+
+    details.append(
+      name,
+      description,
+      dailyPrice
+    );
+
+    const price = document.createElement("strong");
+    price.className = "novaps-cart-price";
+    price.textContent = money(item.price * item.days);
+
+    const remove = document.createElement("button");
+
+    remove.type = "button";
+    remove.className = "novaps-cart-remove";
+    remove.disabled = submitting;
+
+    remove.setAttribute(
+      "aria-label",
+      `Remove ${consoleName(item.unit)} from order`
+    );
+
+    remove.innerHTML = `
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 6h18M8 6V4h8v2"/>
+        <path d="M6 6l1 14h10l1-14"/>
+        <path d="M10 11v5M14 11v5"/>
+      </svg>
+    `;
+
+    remove.addEventListener("click", () => {
+      if (submitting) return;
+
+      cart.splice(index, 1);
+
+      quantity = 1;
+
+      renderCart();
       refresh();
       updateAvailability();
     });
 
-    block.querySelector("[data-remove-unit]").addEventListener(
-        "click",
-        () => {
-          const index = blocks.indexOf(block);
-
-          blocks.splice(index, 1);
-          block.remove();
-
-          renumber();
-          refresh();
-          updateAvailability();
-        }
+    row.append(
+      icon,
+      details,
+      price,
+      remove
     );
 
-    renumber();
-    refresh();
-
-    return block;
+    return row;
   }
 
-  document.getElementById("add-unit").addEventListener(
-      "click",
-      () => {
-        addBlock();
-        updateAvailability();
-      }
-  );
+  function renderCart() {
+    cartEl.replaceChildren();
 
-  const prices = {
-    ps3: Number(initialData.prices.ps3),
-    ps4: Number(initialData.prices.ps4)
+    cart.forEach((item, index) => {
+      cartEl.appendChild(
+        createCartItem(item, index)
+      );
+    });
+
+    cartCount.textContent =
+      `${cart.length}/${MAX_UNITS} units`;
+
+    cartEmpty.hidden = cart.length > 0;
+    cartTotalWrap.hidden = cart.length === 0;
+
+    cartTotal.textContent = money(getTotal());
+  }
+
+  /* =========================================
+    Compact Order Summary
+    ========================================= */
+
+  function getPaymentMethod() {
+      return form.querySelector(
+          'input[name="payment_method"]:checked'
+      )?.value || "";
+  }
+
+  function createSummaryItem(item) {
+      const row = document.createElement("div");
+
+      row.className = "novaps-summary-item";
+
+      const icon = document.createElement("div");
+
+      icon.className = "novaps-summary-item-icon";
+      icon.textContent = item.unit.toUpperCase();
+
+      const details = document.createElement("div");
+
+      details.className = "novaps-summary-item-details";
+
+      const name = document.createElement("strong");
+
+      name.textContent = consoleName(item.unit);
+
+      const description = document.createElement("p");
+
+      const duration =
+          `${item.days} ${item.days === 1 ? "day" : "days"}`;
+
+      description.textContent =
+          `${duration} × ${money(item.price)}`;
+
+      details.append(name, description);
+
+      const price = document.createElement("strong");
+
+      price.className = "novaps-summary-item-price";
+
+      price.textContent = money(
+          item.price * item.days
+      );
+
+      row.append(icon, details, price);
+
+      return row;
+  }
+
+  function renderPaymentInstructions() {
+      const method = getPaymentMethod();
+
+      summaryPaymentMethod.textContent = method || "—";
+
+      if (method === "QRIS") {
+
+        paymentInstructions.textContent = isPreOrder()
+            ? "Complete your QRIS payment to reserve your selected rental schedule."
+            : "You will be redirected to the QRIS payment page after checkout. Upload your payment proof before the payment deadline.";
+
+      } else if (method === "Cash") {
+
+          paymentInstructions.textContent =
+              "Complete your booking and pay directly to NovaPS staff. " +
+              "Your order will be processed after payment confirmation.";
+
+      } else {
+
+          paymentInstructions.textContent =
+              "Select a payment method to continue.";
+      }
+
+      // Keep the processing or redirecting label
+      // while a booking is being submitted.
+      if (!submitting) {
+
+          checkout.textContent = method === "QRIS"
+              ? "Proceed to Payment"
+              : method === "Cash"
+                  ? "Confirm Booking"
+                  : "Checkout";
+      }
+  }
+
+  function renderSummary() {
+      // The summary remains visible, even when empty.
+      summary.hidden = false;
+
+      summaryRows.replaceChildren();
+
+      summaryEmpty.hidden = cart.length > 0;
+
+      summaryCount.textContent =
+          `${cart.length} ${cart.length === 1 ? "unit" : "units"}`;
+
+      for (const item of cart) {
+          summaryRows.appendChild(
+              createSummaryItem(item)
+          );
+      }
+
+      const total = getTotal();
+
+      summarySubtotal.textContent = money(total);
+
+      summaryTotal.textContent = money(total);
+
+      renderPaymentInstructions();
+  }
+
+
+  /* =========================================
+     Checkout Validation
+     ========================================= */
+
+  function hasDeliveryPin() {
+    const latitude = deliveryLatitude.value;
+    const longitude = deliveryLongitude.value;
+
+    if (latitude === "" || longitude === "") {
+      return false;
+    }
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+
+    return (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    );
+  }
+
+  function updateDeliveryStatus() {
+    const statusCard = document.getElementById("delivery-status-card");
+
+    const statusTitle = document.getElementById("delivery-status-title");
+
+    const clearPinButton = document.getElementById("clear-delivery-pin");
+
+    if (!statusCard || !statusTitle) return;
+
+    const hasPin = hasDeliveryPin();
+
+    statusCard.dataset.state = hasPin ? "selected" : "required";
+
+    statusTitle.textContent = hasPin ? "Location Selected" : "Location Required";
+
+    if (clearPinButton) {
+      clearPinButton.disabled = !hasPin;
+    }
+  }
+
+
+function setCheckoutRequirement(id, ready) {
+    const element = document.getElementById(id);
+
+    if (!element) return;
+
+    element.dataset.ready = String(Boolean(ready));
+
+    const state = element.querySelector(
+        ".novaps-check-state"
+    );
+
+    if (state) {
+        state.textContent = ready
+            ? "Completed"
+            : "Required";
+    }
+}
+
+  function refreshCheckout() {
+      const rentalReady =
+          cart.length > 0 &&
+          cart.length <= MAX_UNITS;
+
+      const identityReady =
+          customer.identity_doc_uploaded &&
+          Boolean(customer.identity_doc_type);
+
+      const deliveryReady = hasDeliveryPin();
+
+      const method = getPaymentMethod();
+
+      const scheduleReady = isScheduleReady();
+
+      const paymentReady =
+          ["QRIS", "Cash"].includes(method) && (!isPreOrder() || method === "QRIS");
+
+      setCheckoutRequirement(
+          "check-rental",
+          rentalReady
+      );
+
+      setCheckoutRequirement(
+          "check-identity",
+          identityReady
+      );
+
+      setCheckoutRequirement(
+          "check-delivery",
+          deliveryReady
+      );
+
+      const valid =
+        !submitting &&
+        scheduleReady &&
+        rentalReady &&
+        identityReady &&
+        deliveryReady &&
+        paymentReady;
+
+      checkout.disabled = !valid;
+
+      checkout.setAttribute(
+          "aria-busy",
+          String(submitting)
+      );
+
+      // Prevent payment method changes during submission.
+      form.querySelectorAll(
+          'input[name="payment_method"]'
+      ).forEach(input => {
+          input.disabled = submitting || (isPreOrder() && input.value === "Cash");
+      });
+
+      if (submitting) {
+
+          hint.textContent =
+              "Processing your booking. Please do not close this page.";
+
+      } else if (!scheduleReady) {
+
+          hint.textContent = "Select your delivery date and time.";
+
+      } else if (!rentalReady) {
+
+          hint.textContent =
+              `Add between 1 and ${MAX_UNITS} rental units to your order.`;
+
+      } else if (!identityReady) {
+
+          hint.textContent =
+              "Complete your identity document in My Profile.";
+
+      } else if (!deliveryReady) {
+
+          hint.textContent =
+              "Select your delivery destination on the map.";
+
+      } else if (!paymentReady) {
+
+          hint.textContent =
+              "Choose your preferred payment method.";
+
+      } else {
+
+          hint.textContent = isPreOrder()
+              ? "Your reservation is ready for checkout."
+              : "Your order is ready for immediate rental.";
+      }
   }
 
   function refresh() {
-    const items = blocks.map(block => ({
-      unit: unitOf(block),
-      days: daysOf(block)
-    }));
+    renderRentalSchedule();
 
-    form.querySelectorAll("[data-price]").forEach(el => {
-      const price = prices[el.dataset.price];
+    renderConsoleCards();
+    renderConfiguration();
+    renderSummary();
 
-      el.textContent = Number.isFinite(price) && price > 0
-        ? NovaPS.money(price) + "/day"
-        : "— /day";
-    });
-
-    blocks.forEach(block => {
-      const selected = unitOf(block);
-      const duration = block.querySelector("[data-duration]");
-
-      duration.disabled = !selected;
-    });
-
-    const validItems = items.filter(item =>
-        item.unit &&
-        Number.isInteger(item.days) &&
-        item.days >= 1 &&
-        item.days <= 7 &&
-        Number.isFinite(prices[item.unit]) &&
-        prices[item.unit] > 0
-    );
-
-    summary.hidden = validItems.length === 0;
-
-    if (validItems.length) {
-      const total = validItems.reduce(
-          (sum, item) =>
-              sum + prices[item.unit] * item.days,
-          0
-      );
-
-      NovaPS.renderRows(
-          summaryRows,
-          NovaPS.summaryRows({
-            customer: {
-              fullname: customer?.full_name || "-",
-              address: "Titik lokasi pada peta" +
-                (deliveryLandmark && deliveryLandmark.value.trim()
-                  ? " — " + deliveryLandmark.value.trim()
-                  : "")
-            },
-            items: validItems.map(item => ({
-              unit: item.unit,
-              days: item.days,
-              price: prices[item.unit] * item.days
-            })),
-            total
-          })
-      );
-    }
-
-    const hasDeliveryAddress = deliveryAddress.value.trim() !== "";
-
-    const hasDeliveryPin = deliveryLatitude.value !== "" && deliveryLongitude.value !== "";
-
-  // Pin pada peta selalu wajib sebagai tujuan pengiriman.
-  const validDelivery = hasDeliveryPin;
-
-  const valid =
-      customer.identity_doc_uploaded &&
-      Boolean(customer.identity_doc_type) &&
-      validDelivery &&
-      items.length > 0 &&
-      items.length === validItems.length;
-
-    checkout.disabled = !valid;
-
-    hint.textContent = !customer.identity_doc_uploaded
-      ? "Upload ID Card melalui My Account terlebih dahulu."
-      : !customer.identity_doc_type
-        ? "Lengkapi jenis identitas melalui My Account."
-        : !valid
-            ? "Pilih PS dan durasi penyewaan."
-            : "Waktu mulai sewa akan dihitung otomatis saat Checkout.";
+    updateDeliveryStatus();
+    refreshCheckout();
   }
 
   deliveryAddress.addEventListener("input", refresh);
-
   deliveryLandmark.addEventListener("input", refresh);
 
-  function onDeliveryPinChange() {
-    refresh();
-  }
+  deliveryLatitude.addEventListener("change", refresh);
+  deliveryLongitude.addEventListener("change", refresh);
 
-  deliveryLatitude.addEventListener(
-    "change",
-    onDeliveryPinChange
-  );
+  form.querySelectorAll('input[name="payment_method"]').forEach(input => {
+    input.addEventListener("change", () => {
+      if (submitting) return;
 
-  deliveryLongitude.addEventListener(
-    "change",
-    onDeliveryPinChange
-  );
+      renderPaymentInstructions();
+      refreshCheckout();
+    });
+  });
 
-  // Cari device_id nyata dari database.
-  async function resolveItems(startTime) {
-    const usedIds = new Set();
-    const result = [];
+  /* =========================================
+     Availability Refresh
+     ========================================= */
 
-    for (const block of blocks) {
-      const category = unitOf(block).toUpperCase();
-      const durationDays = daysOf(block);
+  async function updateAvailability() {
+    if (submitting) return;
 
-      const params = new URLSearchParams({
-        start_time: startTime,
-        duration_days: String(durationDays),
-        category
-      });
+    const requestId = ++availabilityRequest;
 
-      console.log("GET devices/available.php", params.toString());
+    const days = getDuration();
+    const startTime = getRentalStartTime();
 
-      const devices = await getAPI(
-          `devices/available.php?${params.toString()}`
-      );
+    if (!isScheduleReady() || !startTime) {
+      inventory.ps3 = [];
+      inventory.ps4 = []; 
 
-      const device = devices.find(
-          item => !usedIds.has(Number(item.device_id))
-      );
+      loadingAvailability = false;
+      availabilityFailed = false;
 
-      if (!device) {
-        throw new Error(
-            `Tidak ada ${category} yang tersedia pada jadwal ini.`
-        );
-      }
+      refresh();
 
-      usedIds.add(Number(device.device_id));
-
-      result.push({
-        device_id: Number(device.device_id),
-        duration_days: durationDays
-      });
+      return;
     }
 
-    return result;
+    loadingAvailability = true;
+    availabilityFailed = false;
+
+    refresh();
+
+    try {
+      const [ps3, ps4] = await Promise.all([
+        fetchAvailable("ps3", days, startTime),
+        fetchAvailable("ps4", days, startTime)
+      ]);
+
+      if (requestId !== availabilityRequest) {
+        return;
+      }
+
+      inventory.ps3 = ps3;
+      inventory.ps4 = ps4;
+
+    } catch (error) {
+      if (requestId !== availabilityRequest) {
+        return;
+      }
+
+      inventory.ps3 = [];
+      inventory.ps4 = [];
+
+      availabilityFailed = true;
+
+      console.error(
+        "Availability check failed:",
+        error
+      );
+
+    } finally {
+      if (requestId === availabilityRequest) {
+        loadingAvailability = false;
+        refresh();
+      }
+    }
   }
+
+
+  /* =========================================
+     Revalidate Cart Before Checkout
+     ========================================= */
+
+  async function resolveItems(startTime, snapshot) {
+      const cache = new Map();
+      const result = [];
+
+      for (const item of snapshot) {
+          const key = `${item.unit}:${item.days}`;
+
+          if (!cache.has(key)) {
+              cache.set(
+                  key,
+
+                  await fetchAvailable(
+                      item.unit,
+                      item.days,
+                      startTime
+                  )
+              );
+          }
+
+          const devices = cache.get(key);
+
+          const device = devices.find(
+              candidate =>
+                  candidate.device_id === item.device_id
+          );
+
+          if (!device) {
+              throw new Error(
+                  `${consoleName(item.unit)} tidak lagi tersedia. ` +
+                  "Hapus unit tersebut dan tambahkan kembali."
+              );
+          }
+
+          if (device.price !== item.price) {
+              throw new Error(
+                  `Harga ${consoleName(item.unit)} telah berubah. ` +
+                  "Hapus unit tersebut dan tambahkan kembali."
+              );
+          }
+
+          result.push({
+              device_id: item.device_id,
+              duration_days: item.days,
+              expected_price_per_day: item.price
+          });
+      }
+      return result;
+  }
+
+
+  /* =========================================
+     Submit Booking
+     ========================================= */
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
-    console.log("CHECKOUT TERPANGGIL");
+    if (submitting || checkout.disabled) return;
+
     showMessage("");
 
-    if (checkout.disabled) return;
+    const snapshot = cart.map(item => ({ ...item }));
 
-    checkout.disabled = true;
+    const scheduledAt = getScheduledAt();
+
+    const rentalStartTime = getRentalStartTime();
+
+    const paymentMethod = form.querySelector(
+      'input[name="payment_method"]:checked'
+    )?.value;
+
+    if (
+      !isScheduleReady() ||
+      !rentalStartTime ||
+      !hasDeliveryPin() ||
+      !["QRIS", "Cash"].includes(paymentMethod) ||
+      (isPreOrder() && paymentMethod !== "QRIS") ||
+      snapshot.length === 0 ||
+      snapshot.length > MAX_UNITS
+    ) {
+      showMessage("Lengkapi data pemesanan terlebih dahulu.");
+      return;
+    }
+
+    const payload = {
+      scheduled_at: scheduledAt,
+      payment_method: paymentMethod,
+      delivery_mode: "map",
+
+      delivery_address:
+        deliveryAddress.value.trim(),
+
+      delivery_landmark:
+        deliveryLandmark.value.trim(),
+
+      delivery_latitude:
+        Number(deliveryLatitude.value),
+
+      delivery_longitude:
+        Number(deliveryLongitude.value),
+
+      additional_notes:
+        $("notes").value.trim()
+    };
+
+    submitting = true;
+
+    // Batalkan hasil pengecekan stok lama.
+    availabilityRequest++;
+    loadingAvailability = false;
+
     checkout.textContent = "Creating booking...";
 
+    renderCart();
+    refresh();
+
     try {
-      const checkTime = getCurrentWIB();
-
-      console.log("Waktu pengecekan:", checkTime);
-
-      const items = await resolveItems(checkTime);
-
-      console.log("Device terpilih:", items);
-
-      const latitudeText = deliveryLatitude.value;
-      const longitudeText = deliveryLongitude.value;
-
-      const hasPin =
-        latitudeText !== "" &&
-        longitudeText !== "";
-
-      if (!hasPin) {
-        throw new Error(
-          "Pilih titik pengiriman pada peta terlebih dahulu."
-        );
-      }
-
-      const notes = document.getElementById("notes").value.trim();
-
-      const paymentMethod = form.querySelector('input[name="payment_method"]:checked')?.value;
-
-      if (!["QRIS", "Cash"].includes(paymentMethod)) {
-        throw new Error("Pilih metode pembayaran terlebih dahulu");
-      }
-
-      const payload = {
-        payment_method: paymentMethod,
-        delivery_mode: "map",
-        delivery_address: deliveryAddress.value.trim(),
-        delivery_landmark: deliveryLandmark.value.trim(),
-        delivery_latitude: Number(latitudeText),
-        delivery_longitude: Number(longitudeText),
-        additional_notes: notes,
-        items
-      };
+      const items = await resolveItems(
+        rentalStartTime,
+        snapshot
+      );
 
       const booking = await postAPI(
         "bookings/create.php",
-        payload
+        {
+          ...payload,
+          items
+        }
       );
 
-      const bookingCode = encodeURIComponent(booking.booking_code);
+      const bookingCode = encodeURIComponent(
+        booking.booking_code
+      );
 
       checkout.textContent = "Redirecting...";
-      checkout.disabled = true;
 
       if (paymentMethod === "QRIS") {
-        window.location.replace(`/pages/payment.php?order=${bookingCode}`);
+        window.location.replace(
+          `/pages/payment.php?order=${bookingCode}`
+        );
       } else {
-        window.location.replace(`/pages/receipt.php?order=${bookingCode}`);
+        window.location.replace(
+          `/pages/receipt.php?order=${bookingCode}`
+        );
       }
 
-
     } catch (error) {
-      console.error("CHECKOUT ERROR:", error);
+      console.error("Checkout error:", error);
 
       showMessage(error.message);
 
-      checkout.disabled = false;
-      checkout.textContent = "Checkout";
+      submitting = false;
+
+      renderCart();
+      refresh();
+      updateAvailability();
     }
   });
 
-  const first = addBlock();
+
+  /* =========================================
+     Initialization
+     ========================================= */
 
   const wanted = new URLSearchParams(
-      location.search
+    window.location.search
   ).get("unit");
 
   if (wanted === "ps3" || wanted === "ps4") {
-    const radio = first.querySelector(
-        `input[value="${wanted}"]`
-    );
-
-    if (radio) {
-      radio.checked = true;
-    }
+    selectedConsole = wanted;
   }
 
+  renderCart();
   refresh();
 
   updateAvailability();
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      updateAvailability();
+  document.addEventListener(
+    "visibilitychange",
+
+    () => {
+      if (!document.hidden && !submitting) {
+        updateAvailability();
+      }
     }
-  });
+  );
 
   setInterval(() => {
-    if (!document.hidden) {
+    if (
+      !document.hidden &&
+      !submitting &&
+      !loadingAvailability
+    ) {
       updateAvailability();
     }
   }, 15000);
 
-async function updateAvailability() {
-    const requestId = ++availabilityRequest;
-
-    const startTime = getCurrentWIB();
-
-    for (const block of blocks) {
-        const selectedDays = daysOf(block);
-        const days = selectedDays >= 1 ? selectedDays : 1;
-
-        for (const radio of block.querySelectorAll(
-            'input[type="radio"]'
-        )) {
-            const label = radio.closest("label")
-                ?.querySelector("[data-available]");
-
-            if (label) {
-                label.textContent = "Checking...";
-                label.className = "shrink-0 text-slate-500";
-            }
-        }
-
-        for (const category of ["PS3", "PS4"]) {
-            const params = new URLSearchParams({
-                start_time: startTime,
-                duration_days: String(days),
-                category
-            });
-
-            try {
-                const devices = await getAPI(
-                    `devices/available.php?${params}`
-                );
-
-                if (requestId !== availabilityRequest) {
-                    return;
-                }
-
-                const radio = block.querySelector(
-                    `input[value="${category.toLowerCase()}"]`
-                );
-
-                const label = radio?.closest("label")
-                    ?.querySelector("[data-available]");
-
-                if (!radio || !label) continue;
-
-                const count = devices.length;
-
-                radio.disabled = count === 0;
-
-                if (count === 0) {
-                  label.textContent = "Out of stock";
-                  label.style.color = "#dc2626";
-                } else if (count <= 5) {
-                  label.textContent = `${count} available`;
-                  label.style.color = "#f97316";
-                } else {
-                  label.textContent = `${count} available`;
-                  label.style.color = "#16a34a";
-                }
-
-                if (radio.disabled && radio.checked) {
-                    radio.checked = false;
-                    refresh();
-                }
-
-            } catch (error) {
-                if (requestId !== availabilityRequest) return;
-
-                console.error(
-                    "Availability check failed:",
-                    error
-                );
-
-                const radio = block.querySelector(
-                    `input[value="${category.toLowerCase()}"]`
-                );
-
-                const label = radio?.closest("label")
-                    ?.querySelector("[data-available]");
-
-                if (radio) {
-                    radio.disabled = false;
-                }
-
-                if (label) {
-                    label.textContent = "Unable to check";
-                    label.className = "shrink-0 text-slate-500";
-                }
-            }
-        }
-    }
-}
-
-  loadIdentityPreview();
-
-  console.log("Order Form API integration loaded.");
 })();

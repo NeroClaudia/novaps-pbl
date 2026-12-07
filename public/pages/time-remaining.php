@@ -142,9 +142,7 @@ $tabs = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/time-remaining.css">
-    <link rel="stylesheet" href="<?= asset('/assets/css/time-remaining-ssr.css') ?>">
-    <link rel="stylesheet" href="<?= asset('/assets/css/back-button.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -249,7 +247,7 @@ $tabs = [
                             <?= rental_escape($rental['device_name']) ?>
                         </p>
 
-                        <p class="text-[13px] break-words text-slate-500">
+                        <p class="text-[13px] wrap-break-word text-slate-500">
                             <?= rental_escape($rental['category']) ?>
                             (<?= $rental['duration_days'] ?> day(s))
                             · <?= rental_escape($rental['address']) ?>
@@ -268,26 +266,37 @@ $tabs = [
                         <p class="text-[13px] text-slate-500">
                             Total <?= rental_money($rental['total_cost']) ?>
                         </p>
+                        <div
+                            class="mt-2"
+                            data-late-fee
+                            <?= $rental['late_fee'] <= 0 ? 'hidden' : '' ?>
+                        >
+                            <p class="text-sm font-semibold text-red-600">
+                                Late Fee:
+                                <span data-late-fee-amount>
+                                    <?= rental_money($rental['late_fee']) ?>
+                                </span>
+                            </p>
 
-                        <?php if ($rental['late_fee'] > 0): ?>
-                            <div class="mt-2">
-                                <p class="text-sm font-semibold text-red-600">
-                                    Late Fee: <?= rental_money($rental['late_fee']) ?>
+                            <?php if ($rental['late_fee_paid_at'] !== null): ?>
+
+                                <p class="text-xs text-green-600">
+                                    Late fee paid
                                 </p>
 
-                                <?php if ($rental['late_fee_paid_at'] !== null): ?>
-                                    <p class="text-xs text-green-600">
-                                        Late fee paid
-                                    </p>
+                            <?php else: ?>
 
-                                <?php else: ?>
-                                    <p class="text-xs text-red-500">
-                                        Late fee unpaid
-                                    </p>
-                                <?php endif; ?>
-                                
-                            </div>
-                        <?php endif; ?>
+                                <p class="text-xs text-red-500">
+                                    Late fee unpaid
+                                </p>
+
+                            <?php endif; ?>
+
+                            <p class="mt-1 text-xs text-slate-500">
+                                Rp10.000 per completed hour of delay.
+                            </p>
+                        </div>
+
                         <p class="text-[12px] text-slate-400">
                             Booking:
                             <?= rental_escape($rental['booking_code']) ?>
@@ -297,20 +306,15 @@ $tabs = [
 
                     <div class="text-right">
                         <?php if ($returned): ?>
-                            <span
-                                class="font-medium"
-                                style="color: #16a34a;"
-                            >
+                            <span class="font-medium text-green-600">
                                 Returned
                             </span>
 
                             <?php if ($rental['returned_late']): ?>
-                                <p
-                                    class="text-xs"
-                                    style="color: #dc2626;"
-                                >
+                                <p class="text-xs text-red-600">
                                     Returned late
                                 </p>
+                                
                             <?php endif; ?>
 
                         <?php else: ?>
@@ -600,7 +604,7 @@ $tabs = [
 
     <div
         id="empty-state"
-        class="flex flex-col items-center gap-4 pt-[100px] text-center"
+        class="flex flex-col items-center gap-4 pt-25 text-center"
         <?= count($rentals) > 0 ? 'hidden' : '' ?>
     >
         <p
@@ -621,7 +625,7 @@ $tabs = [
             href="<?= $hasAnyOrders
                 ? '/pages/order-status.php'
                 : '/pages/order-form.php' ?>"
-            class="btn btn-indigo px-[25px] font-semibold"
+            class="btn btn-indigo px-6.25 font-semibold"
         >
             <?= $hasAnyOrders ? 'Order Status' : 'Order Now' ?>
         </a>
