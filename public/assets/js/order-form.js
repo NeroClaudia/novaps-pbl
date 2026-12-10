@@ -34,6 +34,21 @@
 
   const customer = initialData.customer;
 
+  const shippingEnabled =
+    initialData.shipping_enabled === true;
+
+  const summaryShippingCost =
+      document.getElementById(
+          "summary-shipping-cost"
+      );
+
+  const summaryTotalHint =
+      document.getElementById(
+          "summary-total-hint"
+      );
+
+  let deliveryQuote = null;
+
   function showMessage(message) {
     formError.textContent = message;
     formError.style.whiteSpace = "pre-line";
@@ -67,7 +82,15 @@
     const result = await response.json();
 
     if (!response.ok || result.success !== true) {
-      throw new Error(result.message || "Checkout gagal.");
+        const error = new Error(
+            result.message || "Checkout gagal."
+        );
+
+        error.code = result.code || null;
+
+        error.data = result.data || null;
+
+        throw error;
     }
 
     return result.data;
@@ -78,7 +101,6 @@
      ========================================= */
 
   // Mengikuti validasi backend create.php.
-  const MAX_UNITS = 2;
   const MAX_DAYS = 7;
 
   const $ = id => document.getElementById(id);
@@ -449,17 +471,10 @@ function handleScheduleChange() {
     );
   }
 
-  function remainingCapacity() {
-    return Math.max(0, MAX_UNITS - cart.length);
-  }
-
   function maximumQuantity() {
-    if (!selectedConsole) return 0;
+      if (!selectedConsole) return 0;
 
-    return Math.min(
-      remainingCapacity(),
-      availableUnits(selectedConsole).length
-    );
+      return availableUnits(selectedConsole).length;
   }
 
   function selectedDevices() {
@@ -540,13 +555,16 @@ function handleScheduleChange() {
     const maxQuantity = maximumQuantity();
     const days = getDuration();
 
-    if (maxQuantity > 0) {
-      quantity = Math.min(
-        Math.max(1, quantity),
-        maxQuantity
-      );
-    } else {
-      quantity = 1;
+    if (
+        !loadingAvailability &&
+        !availabilityFailed &&
+        isScheduleReady() &&
+        maxQuantity > 0
+    ) {
+        quantity = Math.min(
+            Math.max(1, quantity),
+            maxQuantity
+        );
     }
 
     quantityInput.value = String(quantity);
@@ -596,10 +614,6 @@ function handleScheduleChange() {
     if (!isScheduleReady()) {
       configHint.textContent = "Select your delivery date and time first.";
 
-    } else if (remainingCapacity() === 0) {
-      configHint.textContent =
-        "Choose a PlayStation console above.";
-
     } else if (loadingAvailability) {
       configHint.textContent =
         "Checking available units...";
@@ -614,7 +628,7 @@ function handleScheduleChange() {
 
     } else {
       configHint.textContent =
-        `You can add up to ${maxQuantity} unit(s).`;
+        `${maxQuantity} ${maxQuantity === 1 ? "unit" : "units"} available to add`;
     }
   }
 
@@ -639,8 +653,6 @@ function handleScheduleChange() {
 
   durationInput.addEventListener("change", () => {
     if (submitting) return;
-
-    quantity = 1;
 
     updateAvailability();
   });
@@ -671,8 +683,8 @@ function handleScheduleChange() {
           !Number.isInteger(days) ||
           days < 1 ||
           days > MAX_DAYS ||
-          devices.length !== quantity ||
-          cart.length + devices.length > MAX_UNITS
+          quantity < 1 ||
+          devices.length !== quantity
       ) {
           return;
       }
@@ -701,110 +713,166 @@ function handleScheduleChange() {
   });
 
 
+    function groupCartItems() {
+      const groups = new Map();
+
+      for (const item of cart) {
+          const key = JSON.stringify([
+              item.unit,
+              item.days,
+              item.price
+          ]);
+
+          if (!groups.has(key)) {
+              groups.set(key, {
+                  unit: item.unit,
+                  days: item.days,
+                  price: item.price,
+                  quantity: 0,
+                  deviceIds: [],
+                  total: 0
+              });
+          }
+
+          const group = groups.get(key);
+
+          group.quantity++;
+          group.deviceIds.push(item.device_id);
+          group.total += item.price * item.days;
+      }
+
+      return Array.from(groups.values());
+  }
+
   /* =========================================
      Render Cart
      ========================================= */
+  function createCartItem(item) {
+      const row = document.createElement("div");
+      row.className = "novaps-cart-item";
 
-  function createCartItem(item, index) {
-    const row = document.createElement("div");
-    row.className = "novaps-cart-item";
+      const icon = document.createElement("div");
+      icon.className = "novaps-cart-icon";
+      icon.textContent = item.unit.toUpperCase();
 
-    const icon = document.createElement("div");
-    icon.className = "novaps-cart-icon";
-    icon.textContent = item.unit.toUpperCase();
+      const details = document.createElement("div");
+      details.className = "novaps-cart-details";
 
-    const details = document.createElement("div");
-    details.className = "novaps-cart-details";
+      const header = document.createElement("div");
+      header.className =
+          "flex items-start justify-between gap-3";
 
-    const name = document.createElement("strong");
-    name.textContent = consoleName(item.unit);
+      const name = document.createElement("strong");
+      name.textContent = consoleName(item.unit);
 
-    const description = document.createElement("p");
+      const quantityBadge = document.createElement("span");
+      quantityBadge.className =
+          "inline-flex items-center rounded-full " +
+          "bg-indigo-50 px-2.5 py-1 text-xs " +
+          "font-semibold text-indigo-700 whitespace-nowrap";
 
-    description.textContent =
-      `1 unit · ${item.days} ` +
-      `${item.days === 1 ? "day" : "days"}`;
+      quantityBadge.textContent =
+          `${item.quantity} ${item.quantity === 1 ? "unit" : "units"}`;
 
-    const dailyPrice = document.createElement("p");
-    dailyPrice.textContent = `${money(item.price)}/day`;
+      header.append(name, quantityBadge);
 
-    details.append(
-      name,
-      description,
-      dailyPrice
-    );
+      const duration = document.createElement("p");
+      duration.textContent =
+          `${item.days} ${item.days === 1 ? "day" : "days"}`;
 
-    const price = document.createElement("strong");
-    price.className = "novaps-cart-price";
-    price.textContent = money(item.price * item.days);
+      const dailyPrice = document.createElement("p");
+      dailyPrice.textContent =
+          `${money(item.price)}/unit/day`;
 
-    const remove = document.createElement("button");
+      details.append(
+          header,
+          duration,
+          dailyPrice
+      );
 
-    remove.type = "button";
-    remove.className = "novaps-cart-remove";
-    remove.disabled = submitting;
+      const price = document.createElement("strong");
 
-    remove.setAttribute(
-      "aria-label",
-      `Remove ${consoleName(item.unit)} from order`
-    );
+      price.className = "novaps-cart-price";
+      price.textContent = money(item.total);
 
-    remove.innerHTML = `
-      <svg
-        width="17"
-        height="17"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.7"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M3 6h18M8 6V4h8v2"/>
-        <path d="M6 6l1 14h10l1-14"/>
-        <path d="M10 11v5M14 11v5"/>
-      </svg>
-    `;
+      const remove = document.createElement("button");
 
-    remove.addEventListener("click", () => {
-      if (submitting) return;
+      remove.type = "button";
+      remove.className = "novaps-cart-remove";
+      remove.disabled = submitting;
 
-      cart.splice(index, 1);
+      remove.setAttribute(
+          "aria-label",
+          `Remove all ${item.quantity} ${consoleName(item.unit)} units in this group`
+      );
 
-      quantity = 1;
+      remove.title = "Remove group";
 
-      renderCart();
-      refresh();
-      updateAvailability();
-    });
+      remove.innerHTML = `
+          <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+          >
+              <path d="M3 6h18M8 6V4h8v2"/>
+              <path d="M6 6l1 14h10l1-14"/>
+              <path d="M10 11v5M14 11v5"/>
+          </svg>
+      `;
 
-    row.append(
-      icon,
-      details,
-      price,
-      remove
-    );
+      remove.addEventListener("click", () => {
+          if (submitting) return;
 
-    return row;
+          const deviceIds = new Set(item.deviceIds);
+
+          for (let i = cart.length - 1; i >= 0; i--) {
+              if (deviceIds.has(cart[i].device_id)) {
+                  cart.splice(i, 1);
+              }
+          }
+
+          quantity = 1;
+
+          renderCart();
+          refresh();
+          updateAvailability();
+      });
+
+      row.append(
+          icon,
+          details,
+          price,
+          remove
+      );
+
+      return row;
   }
 
+
   function renderCart() {
-    cartEl.replaceChildren();
+      cartEl.replaceChildren();
 
-    cart.forEach((item, index) => {
-      cartEl.appendChild(
-        createCartItem(item, index)
-      );
-    });
+      for (const item of groupCartItems()) {
+          cartEl.appendChild(
+              createCartItem(item)
+          );
+      }
 
-    cartCount.textContent =
-      `${cart.length}/${MAX_UNITS} units`;
+      cartCount.textContent =
+          `${cart.length} ${cart.length === 1
+              ? "unit"
+              : "units"}`;
 
-    cartEmpty.hidden = cart.length > 0;
-    cartTotalWrap.hidden = cart.length === 0;
+      cartEmpty.hidden = cart.length > 0;
+      cartTotalWrap.hidden = cart.length === 0;
 
-    cartTotal.textContent = money(getTotal());
+      cartTotal.textContent = money(getTotal());
   }
 
   /* =========================================
@@ -819,39 +887,44 @@ function handleScheduleChange() {
 
   function createSummaryItem(item) {
       const row = document.createElement("div");
-
       row.className = "novaps-summary-item";
 
       const icon = document.createElement("div");
-
       icon.className = "novaps-summary-item-icon";
       icon.textContent = item.unit.toUpperCase();
 
       const details = document.createElement("div");
-
       details.className = "novaps-summary-item-details";
 
-      const name = document.createElement("strong");
+      const header = document.createElement("div");
+      header.className =
+          "flex items-start justify-between gap-3";
 
+      const name = document.createElement("strong");
       name.textContent = consoleName(item.unit);
 
+      const quantityBadge = document.createElement("span");
+      quantityBadge.className =
+          "inline-flex items-center rounded-full " +
+          "bg-indigo-50 px-2.5 py-1 text-xs " +
+          "font-semibold text-indigo-700 whitespace-nowrap";
+
+      quantityBadge.textContent =
+          `${item.quantity} ${item.quantity === 1 ? "unit" : "units"}`;
+
+      header.append(name, quantityBadge);
+
       const description = document.createElement("p");
-
-      const duration =
-          `${item.days} ${item.days === 1 ? "day" : "days"}`;
-
       description.textContent =
-          `${duration} × ${money(item.price)}`;
+          `${item.days} ${item.days === 1 ? "day" : "days"} · ` +
+          `${money(item.price)}/unit/day`;
 
-      details.append(name, description);
+      details.append(header, description);
 
       const price = document.createElement("strong");
 
       price.className = "novaps-summary-item-price";
-
-      price.textContent = money(
-          item.price * item.days
-      );
+      price.textContent = money(item.total);
 
       row.append(icon, details, price);
 
@@ -904,17 +977,51 @@ function handleScheduleChange() {
       summaryCount.textContent =
           `${cart.length} ${cart.length === 1 ? "unit" : "units"}`;
 
-      for (const item of cart) {
+      for (const item of groupCartItems()) {
           summaryRows.appendChild(
               createSummaryItem(item)
           );
       }
 
-      const total = getTotal();
+      const rentalSubtotal = getTotal();
 
-      summarySubtotal.textContent = money(total);
+      summarySubtotal.textContent =
+          money(rentalSubtotal);
 
-      summaryTotal.textContent = money(total);
+      if (!shippingEnabled) {
+          summaryShippingCost.textContent =
+              "Not applied";
+
+          summaryTotal.textContent =
+              money(rentalSubtotal);
+
+          summaryTotalHint.textContent =
+              "Shipping estimates are not charged yet.";
+
+      } else if (hasValidDeliveryQuote()) {
+          const shippingCost =
+              deliveryQuote.shipping_cost;
+
+          summaryShippingCost.textContent =
+              money(shippingCost);
+
+          summaryTotal.textContent =
+              money(
+                  rentalSubtotal + shippingCost
+              );
+
+          summaryTotalHint.textContent =
+              "Rental and shipping costs included.";
+
+      } else {
+          summaryShippingCost.textContent =
+              "Pending";
+
+          summaryTotal.textContent = "—";
+
+          summaryTotalHint.textContent =
+              "Select a delivery location to calculate the total.";
+      }
 
       renderPaymentInstructions();
   }
@@ -943,6 +1050,47 @@ function handleScheduleChange() {
       lng >= -180 &&
       lng <= 180
     );
+  }
+
+  function hasValidDeliveryQuote() {
+      if (
+          !hasDeliveryPin() ||
+          !deliveryQuote
+      ) {
+          return false;
+      }
+
+      return (
+          Number.isInteger(
+              deliveryQuote.shipping_cost
+          ) &&
+
+          deliveryQuote.shipping_cost >= 0 &&
+
+          Number(
+              deliveryQuote.delivery_latitude
+          ) === Number(deliveryLatitude.value) &&
+
+          Number(
+              deliveryQuote.delivery_longitude
+          ) === Number(deliveryLongitude.value)
+      );
+  }
+
+
+  function isDeliveryReady() {
+      if (!hasDeliveryPin()) {
+          return false;
+      }
+
+      if (!shippingEnabled) {
+          return true;
+      }
+
+      return (
+          deliveryAddress.value.trim() !== "" &&
+          hasValidDeliveryQuote()
+      );
   }
 
   function updateDeliveryStatus() {
@@ -984,16 +1132,35 @@ function setCheckoutRequirement(id, ready) {
     }
 }
 
+  function isIdentityReady() {
+    return (
+      customer.identity_status === 'Verified' && customer.identity_doc_uploaded === true && Boolean(customer.identity_doc_type)
+    );
+  }
+
+  function getIdentityRequirementMessage() {
+    switch (customer.identity_status) {
+
+        case "Pending":
+            return "Please wait for admin identity verification before checkout.";
+
+        case "Rejected":
+            return "Your identity was rejected. Update your identity document in My Profile.";
+
+        case "Verified":
+            return "Complete your identity document in My Profile.";
+
+        default:
+            return "Upload your identity document in My Profile before checkout.";
+    }
+}
+
   function refreshCheckout() {
-      const rentalReady =
-          cart.length > 0 &&
-          cart.length <= MAX_UNITS;
+      const rentalReady = cart.length > 0;
 
-      const identityReady =
-          customer.identity_doc_uploaded &&
-          Boolean(customer.identity_doc_type);
+      const identityReady = isIdentityReady();
 
-      const deliveryReady = hasDeliveryPin();
+      const deliveryReady = isDeliveryReady();
 
       const method = getPaymentMethod();
 
@@ -1011,6 +1178,18 @@ function setCheckoutRequirement(id, ready) {
           "check-identity",
           identityReady
       );
+
+      const identityCheckState = document.querySelector("#check-identity .novaps-check-state");
+
+      if (identityCheckState) {
+        identityCheckState.textContent = identityReady
+          ? "Verified"
+          : customer.identity_status === "Pending"
+            ? "Pending Verification"
+            : customer.identity_status === "Rejected"
+              ? "Rejected"
+              : "Required";
+      }
 
       setCheckoutRequirement(
           "check-delivery",
@@ -1051,17 +1230,29 @@ function setCheckoutRequirement(id, ready) {
       } else if (!rentalReady) {
 
           hint.textContent =
-              `Add between 1 and ${MAX_UNITS} rental units to your order.`;
+              "Add at least one rental unit to your order.";
 
       } else if (!identityReady) {
 
-          hint.textContent =
-              "Complete your identity document in My Profile.";
+          hint.textContent = getIdentityRequirementMessage();
 
       } else if (!deliveryReady) {
 
-          hint.textContent =
-              "Select your delivery destination on the map.";
+        if (!hasDeliveryPin()) {
+
+          hint.textContent = "Select your delivery destination on the map.";
+
+        } else if (deliveryAddress.value.trim() === "") {
+
+          hint.textContent = "Complete your delivery address.";
+
+        } else {
+
+          hint.textContent = "Wait for the shipping estimate or retry the calculation.";
+
+        }
+      hint.textContent =
+          "Select your delivery destination on the map.";
 
       } else if (!paymentReady) {
 
@@ -1092,6 +1283,18 @@ function setCheckoutRequirement(id, ready) {
 
   deliveryLatitude.addEventListener("change", refresh);
   deliveryLongitude.addEventListener("change", refresh);
+
+  document.addEventListener(
+      "novaps:delivery-quote",
+      event => {
+          deliveryQuote =
+              event.detail?.quote ?? null;
+
+          renderSummary();
+
+          refreshCheckout();
+      }
+  );
 
   form.querySelectorAll('input[name="payment_method"]').forEach(input => {
     input.addEventListener("change", () => {
@@ -1229,10 +1432,17 @@ function setCheckoutRequirement(id, ready) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (submitting || checkout.disabled) return;
+    if (submitting) return;
 
     showMessage("");
 
+    if (!isIdentityReady()) {
+      showMessage(getIdentityRequirementMessage());
+      return;
+    }
+
+    if (checkout.disabled) return;
+    
     const snapshot = cart.map(item => ({ ...item }));
 
     const scheduledAt = getScheduledAt();
@@ -1246,11 +1456,10 @@ function setCheckoutRequirement(id, ready) {
     if (
       !isScheduleReady() ||
       !rentalStartTime ||
-      !hasDeliveryPin() ||
+      !isDeliveryReady() ||
       !["QRIS", "Cash"].includes(paymentMethod) ||
       (isPreOrder() && paymentMethod !== "QRIS") ||
-      snapshot.length === 0 ||
-      snapshot.length > MAX_UNITS
+      snapshot.length === 0
     ) {
       showMessage("Lengkapi data pemesanan terlebih dahulu.");
       return;
@@ -1272,6 +1481,11 @@ function setCheckoutRequirement(id, ready) {
 
       delivery_longitude:
         Number(deliveryLongitude.value),
+
+      expected_shipping_cost:
+        shippingEnabled
+            ? deliveryQuote.shipping_cost
+            : 0,
 
       additional_notes:
         $("notes").value.trim()
@@ -1321,9 +1535,31 @@ function setCheckoutRequirement(id, ready) {
     } catch (error) {
       console.error("Checkout error:", error);
 
-      showMessage(error.message);
+        if (
+            error.code === "SHIPPING_COST_CHANGED"
+        ) {
+            deliveryQuote = null;
 
-      submitting = false;
+            showMessage(
+                "Shipping cost has changed. " +
+                "Please select your delivery location again " +
+                "and review the updated total."
+            );
+
+            const retryButton =
+                document.getElementById(
+                    "retry-delivery-quote"
+                );
+
+            if (retryButton) {
+                retryButton.hidden = false;
+            }
+
+        } else {
+            showMessage(error.message);
+        }
+
+        submitting = false;
 
       renderCart();
       refresh();

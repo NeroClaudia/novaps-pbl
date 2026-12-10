@@ -229,6 +229,7 @@ try {
 
                     p.payment_method,
                     p.payment_status,
+                    p.refund_status,
 
                     to_char(
                         p.payment_expires_at,
@@ -254,9 +255,10 @@ try {
 
                     (p.payment_verified_at IS NOT NULL)
                         AS payment_verified,
-
                     COUNT(*) AS items_count,
-                    SUM(r.total_cost) AS total_cost,
+                    SUM(r.total_cost) AS rental_subtotal,
+                    b.shipping_cost,
+                    SUM(r.total_cost) + b.shipping_cost AS total_cost,
                     (
                         SELECT COALESCE(
                             json_agg(
@@ -373,6 +375,7 @@ try {
 
             'payment_method' => $row['payment_method'],
             'payment_status' => $row['payment_status'],
+            'refund_status' => $row['refund_status'],
             'payment_expires_at' => $row['payment_expires_at'],
 
             'seconds_left' => $row['seconds_left'] !== null
@@ -389,6 +392,8 @@ try {
 
             'items_count' => (int) $row['items_count'],
             'items_summary' => $itemsSummary,
+            'rental_subtotal' => (float) $row['rental_subtotal'],
+            'shipping_cost' => (int) $row['shipping_cost'],
             'total_cost' => (float) $row['total_cost'],
 
             'status_count' => [

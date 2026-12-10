@@ -572,6 +572,52 @@ function renderDeliveryAction(booking) {
         booking.customer?.phone
     );
 
+  const identityStatus =
+      booking.customer?.identity_status || "Missing";
+
+  const identityVerified =
+      booking.verification?.identity_verified === true;
+
+  const identityLabels = {
+      Verified: "Verified",
+      Pending: "Pending Verification",
+      Rejected: "Rejected",
+      Missing: "Not Uploaded"
+  };
+
+  addDetailRow(
+      modalBody,
+      "Identity Status",
+      identityLabels[identityStatus] || "Unknown"
+  );
+
+  if (!identityVerified && booking.fulfillment_status === "Pending") {
+      const notice = document.createElement("div");
+
+      notice.className =
+          "mb-3 rounded-lg border border-amber-200 " +
+          "bg-amber-50 p-3 text-sm text-amber-800";
+
+      const description = document.createElement("p");
+
+      description.textContent =
+          "Customer identity must be verified before " +
+          "this order can be approved.";
+
+      const link = document.createElement("a");
+
+      link.href = "/admin/users.php";
+
+      link.className =
+          "mt-2 inline-block font-semibold underline";
+
+      link.textContent = "Go to Manage Users";
+
+      notice.append(description, link);
+
+      modalBody.appendChild(notice);
+  }
+
     addDetailRow(
         modalBody,
         "Alamat pengiriman",
@@ -587,6 +633,29 @@ function renderDeliveryAction(booking) {
     }
   
     renderDeliveryMap(booking);
+
+    if (booking.delivery_distance_meters != null) {
+        addDetailRow(
+            modalBody,
+            "Estimasi Jarak",
+            `${(
+                Number(booking.delivery_distance_meters) / 1000
+            ).toFixed(2)} km`
+        );
+    }
+
+    if (booking.delivery_duration_seconds != null) {
+        const travelMinutes = Math.ceil(
+            Number(booking.delivery_duration_seconds) / 60
+        );
+
+        addDetailRow(
+            modalBody,
+            "Estimasi Perjalanan",
+            `~${travelMinutes} menit`
+        );
+    }
+
     addDetailRow(
       modalBody,
       "Pembayaran",
@@ -615,9 +684,21 @@ function renderDeliveryAction(booking) {
     }
     
     addDetailRow(
-      modalBody,
-      "Total",
-      rupiah(booking.total_cost)
+        modalBody,
+        "Subtotal Rental",
+        rupiah(booking.rental_subtotal)
+    );
+
+    addDetailRow(
+        modalBody,
+        "Ongkos Kirim",
+        rupiah(booking.shipping_cost)
+    );
+
+    addDetailRow(
+        modalBody,
+        "Total Pembayaran",
+        rupiah(booking.total_cost)
     );
 
     if (booking.cancel_reason) {
@@ -642,17 +723,6 @@ function renderDeliveryAction(booking) {
       );
     }
 
-    // Dokumen identitas customer.
-    const identityDocument = createDocumentViewer({
-      title: "Dokumen Identitas Customer",
-      url:
-        `${API}/bookings/identity-document.php` +
-        `?booking_id=${encodeURIComponent(booking.booking_id)}`,
-      available: Boolean(
-        booking.customer?.identity_doc_uploaded
-      )
-    });
-
     // Bukti pembayaran, hanya wajib untuk QRIS.
     const isQRIS = booking.payment?.method === "QRIS";
 
@@ -669,8 +739,6 @@ function renderDeliveryAction(booking) {
           ready: Promise.resolve(true)
         };
 
-    modalBody.appendChild(identityDocument.section);
-
     if (isQRIS) {
       modalBody.appendChild(paymentDocument.section);
     } else {
@@ -681,19 +749,321 @@ function renderDeliveryAction(booking) {
       );
     }
 
-    renderVerificationAction(booking, {
-      identity: identityDocument,
-      payment: paymentDocument
-    });
+    renderVerificationAction(
+        booking,
+        paymentDocument
+    );
 
     renderShippingAction(booking);
     renderDeliveryAction(booking);
     renderRejectAction(booking);
+    renderRefundAction(booking);
 
     // Pada tahap ini modal masih read-only.
     // Verifikasi dan deliver disambungkan setelah UI diuji.
     modal.setAttribute("data-open", "");
     modal.setAttribute("aria-hidden", "false");
+  }
+
+
+function renderRefundAction(booking) {
+    if (!booking.verification?.can_manage_refund) {
+        return;
+    }
+
+    const payment = booking.payment;
+    const refundStatus = payment.refund_status;
+
+    const labels = {
+        UnderReview: "Under Review",
+        NotRequired: "Not Required",
+        Pending: "Pending Refund",
+        Refunded: "Refunded"
+    };
+
+    const panel = document.createElement("section");
+
+    panel.className =
+        "mt-4 w-full space-y-3 rounded-lg " +
+        "border border-slate-200 p-4";
+
+    const heading = document.createElement("h3");
+    heading.className = "font-semibold";
+    heading.textContent = "Refund Management";
+
+    panel.appendChild(heading);
+
+    addDetailRow(
+        panel,
+        "Refund Status",
+        labels[refundStatus] || "Unknown"
+    );
+
+    if (payment.refund_amount !== null) {
+        addDetailRow(
+            panel,
+            "Refund Amount",
+            rupiah(payment.refund_amount)
+        );
+    }
+
+    if (payment.refund_received_at) {
+        addDetailRow(
+            panel,
+            "Payment Received At",
+            formatSchedule(payment.refund_received_at)
+        );
+    }
+
+    if (payment.refunded_at) {
+        addDetailRow(
+            panel,
+            "Refunded At",
+            formatSchedule(payment.refunded_at)
+        );
+    }
+
+    if (payment.refunded_by) {
+        addDetailRow(
+            panel,
+            "Refunded By (User ID)",
+            payment.refunded_by
+        );
+    }
+
+    if (payment.refund_note) {
+        addDetailRow(
+            panel,
+            "Refund Note",
+            payment.refund_note
+        );
+    }
+
+    modalActions.appendChild(panel);
+
+    if (refundStatus === "Refunded") {
+        return;
+    }
+
+    function makeField(labelText, input) {
+        const label = document.createElement("label");
+        label.className = "block space-y-1 text-sm";
+
+        const title = document.createElement("span");
+        title.textContent = labelText;
+
+        label.append(title, input);
+        panel.appendChild(label);
+    }
+
+    const amount = document.createElement("input");
+    amount.type = "number";
+    amount.min = "1";
+    amount.max = "9999999999";
+    amount.step = "1";
+    amount.className = "field-input";
+    amount.placeholder = "Actual received amount";
+
+    const receivedAt = document.createElement("input");
+    receivedAt.type = "datetime-local";
+    receivedAt.className = "field-input";
+
+    if (refundStatus === "UnderReview") {
+        makeField("Actual Payment Received (IDR)", amount);
+
+        makeField(
+            "Payment Received At (WIB)",
+            receivedAt
+        );
+    }
+
+    const note = document.createElement("textarea");
+
+    note.className =
+        "w-full rounded-lg border border-slate-300 p-3 text-sm";
+
+    note.rows = 3;
+    note.maxLength = 255;
+    note.placeholder =
+        "Enter a refund update for the customer...";
+
+    makeField("Note to Customer", note);
+
+    const noteHint = document.createElement("p");
+
+    noteHint.className =
+        "text-xs text-slate-500";
+
+    noteHint.textContent =
+        "This note will be visible to the customer. " +
+        "Do not include sensitive banking information.";
+
+    panel.appendChild(noteHint);
+
+    const buttons = document.createElement("div");
+
+    buttons.className =
+        "flex flex-wrap justify-end gap-2";
+
+    const errorMessage = document.createElement("p");
+    errorMessage.className = "text-sm text-red-600";
+    errorMessage.setAttribute("role", "alert");
+
+    let submitting = false;
+
+    async function submit(action) {
+        if (submitting) return;
+
+        const trimmedNote = note.value.trim();
+
+        if (
+            trimmedNote.length < 5 ||
+            trimmedNote.length > 255
+        ) {
+            errorMessage.textContent =
+                "Catatan wajib diisi dengan 5–255 karakter.";
+            return;
+        }
+
+        const payload = {
+            booking_id: booking.booking_id,
+            action,
+            note: trimmedNote
+        };
+
+        if (action === "confirm_received") {
+
+            if (
+                !/^[1-9][0-9]{0,9}$/.test(amount.value) ||
+                !receivedAt.value
+            ) {
+                errorMessage.textContent =
+                    "Lengkapi nominal dan waktu penerimaan dana.";
+                return;
+            }
+
+            payload.amount = amount.value;
+            payload.received_at = receivedAt.value;
+        }
+
+        const prompts = {
+            confirm_received:
+                "Pastikan nominal dana sudah diperiksa melalui riwayat transaksi.",
+
+            not_required:
+                "Pastikan tidak ada pembayaran yang perlu dikembalikan.",
+
+            reopen:
+                "Buka kembali pemeriksaan pembayaran?",
+
+            mark_refunded:
+                `Konfirmasi dana ${rupiah(payment.refund_amount)} ` +
+                "sudah benar-benar dikembalikan kepada customer?"
+        };
+
+        const confirmed = await Popup.confirm(
+            prompts[action],
+            {
+                title: "Confirm Refund Action",
+                confirmText: "Confirm",
+                cancelText: "Cancel"
+            }
+        );
+
+        if (
+            !confirmed ||
+            submitting ||
+            !panel.isConnected ||
+            !modal.hasAttribute("data-open")
+        ) {
+            return;
+        }
+
+        if (action === "mark_refunded") {
+            payload.refund_confirmed = true;
+        }
+
+        submitting = true;
+        errorMessage.textContent = "";
+
+        panel.querySelectorAll("button, input, textarea")
+            .forEach(element => {
+                element.disabled = true;
+            });
+
+        try {
+            await postAdmin(
+                "bookings/refund.php",
+                payload
+            );
+
+            if (panel.isConnected) {
+                closeModal();
+            }
+
+            await onChanged();
+
+        } catch (error) {
+            errorMessage.textContent = error.message;
+
+        } finally {
+            submitting = false;
+
+            panel.querySelectorAll("button, input, textarea")
+                .forEach(element => {
+                    element.disabled = false;
+                });
+        }
+    }
+
+    function addButton(label, action, secondary = false) {
+        const button = document.createElement("button");
+
+          button.type = "button";
+
+          button.className = secondary
+              ? "btn border border-slate-300 bg-white px-4 py-2 text-sm"
+              : "btn btn-indigo px-4 py-2 text-sm";
+
+          button.textContent = label;
+
+          button.addEventListener(
+              "click",
+              () => submit(action)
+          );
+
+          buttons.appendChild(button);
+      }
+
+      if (refundStatus === "UnderReview") {
+
+          addButton(
+              "No Payment Received",
+              "not_required",
+              true
+          );
+
+          addButton(
+              "Confirm Payment Received",
+              "confirm_received"
+          );
+
+      } else if (refundStatus === "Pending") {
+
+          addButton(
+              "Mark as Refunded",
+              "mark_refunded"
+          );
+
+      } else if (refundStatus === "NotRequired") {
+
+          addButton(
+              "Reopen Review",
+              "reopen"
+          );
+      }
+
+      panel.append(errorMessage, buttons);
   }
 
   function renderRejectAction(booking) {
@@ -709,6 +1079,8 @@ function renderDeliveryAction(booking) {
     rejectBox.hidden = true;
     rejectReason.value = "";
     rejectError.textContent = "";
+
+    confirmReject.disabled = false;
     confirmReject.textContent = "Confirm Reject";
     confirmReject.onclick = null;
 
@@ -773,138 +1145,173 @@ function renderDeliveryAction(booking) {
     modalActions.appendChild(rejectButton);
   }
 
-  function renderVerificationAction(booking, documents) {
-    if (!booking.verification?.can_verify) return;
 
-    const panel = document.createElement("div");
-    panel.className =
-      "mt-4 w-full rounded-lg border border-slate-200 p-3";
+  function renderVerificationAction(booking, paymentDocument) {
+      if (!booking.verification?.can_verify) return;
 
-    const heading = document.createElement("h3");
-    heading.className = "mb-3 font-semibold";
-    heading.textContent = "Verifikasi Admin";
+      const panel = document.createElement("div");
 
-    function makeCheckbox(labelText) {
-      const label = document.createElement("label");
-      label.className =
-        "mb-3 flex items-start gap-2 text-sm cursor-pointer";
+      panel.className =
+          "mt-4 w-full rounded-lg border border-slate-200 p-3";
 
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.className = "mt-1";
+      const heading = document.createElement("h3");
 
-      const text = document.createElement("span");
-      text.textContent = labelText;
+      heading.className = "mb-3 font-semibold";
+      heading.textContent = "Payment Verification";
 
-      label.append(input, text);
+      const identity = document.createElement("p");
 
-      return { label, input };
-    }
+      identity.className =
+          "mb-3 rounded-md bg-green-50 px-3 py-2 " +
+          "text-sm font-medium text-green-700";
 
-    const identity = makeCheckbox(
-      "Saya sudah memeriksa dokumen identitas customer."
-    );
+      identity.textContent = "Identity Verified";
 
-    const payment = makeCheckbox(
-      booking.payment.method === "QRIS"
-        ? "Saya sudah memeriksa bukti pembayaran QRIS."
-        : "Saya sudah menerima dan memeriksa pembayaran Cash."
-    );
+      const paymentLabel = document.createElement("label");
 
-    const status = document.createElement("p");
-    status.className = "mb-3 text-xs text-slate-500";
-    status.textContent = "Menunggu dokumen dimuat...";
+      paymentLabel.className =
+          "mb-3 flex cursor-pointer items-start gap-2 text-sm";
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className =
-      "btn btn-indigo px-4 py-2 text-sm font-semibold";
-    button.textContent = "Verify Payment";
-    button.disabled = true;
+      const paymentCheckbox = document.createElement("input");
 
-    let documentsReady = false;
-    let submitting = false;
+      paymentCheckbox.type = "checkbox";
+      paymentCheckbox.className = "mt-1";
+      paymentCheckbox.disabled = true;
 
-    function updateButton() {
-      button.disabled =
-        !documentsReady ||
-        submitting ||
-        !identity.input.checked ||
-        !payment.input.checked;
-    }
+      const paymentText = document.createElement("span");
 
-    identity.input.addEventListener("change", updateButton);
-    payment.input.addEventListener("change", updateButton);
+      paymentText.textContent =
+          booking.payment.method === "QRIS"
+              ? "Saya sudah memastikan pembayaran QRIS telah diterima dan nominalnya sesuai."
+              : "Saya sudah menerima dan memeriksa pembayaran Cash.";
 
-    Promise.all([
-      documents.identity.ready,
-      documents.payment.ready
-    ]).then(([identityReady, paymentReady]) => {
-      documentsReady = identityReady && paymentReady;
-
-      status.textContent = documentsReady
-        ? "Dokumen tersedia. Periksa sebelum mengonfirmasi."
-        : "Verifikasi tidak tersedia karena dokumen gagal dimuat.";
-
-      updateButton();
-    });
-
-    button.addEventListener("click", async () => {
-      if (
-        !documentsReady ||
-        !identity.input.checked ||
-        !payment.input.checked ||
-        submitting
-      ) {
-        return;
-      }
-
-      const confirmed = await Popup.confirm(
-        `Setujui identitas dan pembayaran booking ` +
-        `${booking.booking_code}?`,
-        {
-          title: "Verify Booking?",
-          confirmText: "Verify Booking",
-          cancelText: "Cancel"
-        }
+      paymentLabel.append(
+          paymentCheckbox,
+          paymentText
       );
 
-      if (!confirmed || !documentsReady || !identity.input.checked 
-        || !payment.input.checked || submitting || !button.isConnected || !modal.hasAttribute("data-open")) {
-          return;
-        }
+      const status = document.createElement("p");
 
-      submitting = true;
-      button.textContent = "Verifying...";
-      updateButton();
+      status.className = "mb-3 text-xs text-slate-500";
 
-      try {
-        await postAdmin("bookings/verify.php", {
-          booking_id: booking.booking_id,
-          identity_confirmed: true,
-          payment_confirmed: true
-        });
+      status.textContent =
+          "Menunggu bukti pembayaran...";
 
-        closeModal();
-        await onChanged();
+      const button = document.createElement("button");
 
-      } catch (error) {
-        status.textContent = error.message;
-        submitting = false;
-        button.textContent = "Verify Payment";
-        updateButton();
+      button.type = "button";
+
+      button.className =
+          "btn btn-indigo px-4 py-2 text-sm font-semibold";
+
+      button.textContent = "Verify Payment";
+      button.disabled = true;
+
+      let paymentReady = false;
+      let submitting = false;
+
+      function updateButton() {
+          paymentCheckbox.disabled =
+              !paymentReady || submitting;
+
+          button.disabled =
+              !paymentReady ||
+              submitting ||
+              !paymentCheckbox.checked;
       }
-    });
 
-    panel.append(
-      heading,
-      identity.label,
-      payment.label,
-      status,
-      button
-    );
+      paymentCheckbox.addEventListener(
+          "change",
+          updateButton
+      );
 
-    modalActions.appendChild(panel);
+      paymentDocument.ready
+          .then(ready => {
+              paymentReady = Boolean(ready);
+
+              status.textContent = paymentReady
+                  ? "Pastikan pembayaran telah diterima sebelum mengonfirmasi."
+                  : "Bukti pembayaran tidak tersedia.";
+
+              updateButton();
+          })
+          .catch(() => {
+              paymentReady = false;
+
+              status.textContent =
+                  "Gagal memuat bukti pembayaran.";
+
+              updateButton();
+          });
+
+      button.addEventListener("click", async () => {
+          if (
+              !paymentReady ||
+              !paymentCheckbox.checked ||
+              submitting
+          ) {
+              return;
+          }
+
+          const confirmed = await Popup.confirm(
+              `Setujui pembayaran booking ${booking.booking_code}?`,
+              {
+                  title: "Verify Payment?",
+                  confirmText: "Verify Payment",
+                  cancelText: "Cancel"
+              }
+          );
+
+          if (
+              !confirmed ||
+              !paymentReady ||
+              !paymentCheckbox.checked ||
+              submitting ||
+              !button.isConnected ||
+              !modal.hasAttribute("data-open")
+          ) {
+              return;
+          }
+
+          submitting = true;
+
+          button.textContent = "Verifying...";
+
+          updateButton();
+
+          try {
+              await postAdmin(
+                  "bookings/verify.php",
+                  {
+                      booking_id: booking.booking_id,
+                      payment_confirmed: true
+                  }
+              );
+
+              closeModal();
+
+              await onChanged();
+
+          } catch (error) {
+              status.textContent = error.message;
+
+              submitting = false;
+
+              button.textContent = "Verify Payment";
+
+              updateButton();
+          }
+      });
+
+      panel.append(
+          heading,
+          identity,
+          paymentLabel,
+          status,
+          button
+      );
+
+      modalActions.appendChild(panel);
   }
 
   function closeModal() {

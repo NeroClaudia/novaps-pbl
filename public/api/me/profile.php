@@ -216,7 +216,7 @@ try {
     $pdo->beginTransaction();
 
     $stmt = $pdo->prepare(
-        "SELECT identity_doc_url, identity_doc_type
+        "SELECT full_name, identity_doc_url, identity_doc_type, identity_status
          FROM users
          WHERE user_id = :id AND role = 'customer'
          FOR UPDATE"
@@ -232,7 +232,6 @@ try {
 
     $oldObjectPath = $old['identity_doc_url'];
     $objectPath = $oldObjectPath;
-    $verified = null;
 
     if ($hasFile) {
         // Nama objek berbeda untuk setiap upload.
@@ -244,12 +243,29 @@ try {
         // Simpan path baru hanya setelah upload berhasil.
         $objectPath = $uploadedObjectPath;
 
-        // Dokumen baru harus diverifikasi ulang.
-        $verified = false;
-
-    } elseif ($docType !== '' && $docType !== $old['identity_doc_type']) {
-        $verified = false;
     }
+
+    $newDocType = $docType !== ''
+    ? $docType
+    : $old['identity_doc_type'];
+
+    $identityChanged =
+        $hasFile ||
+        $newDocType !== $old['identity_doc_type'] ||
+        $name !== $old['full_name'];
+
+    $hasIdentityDocument =
+        !empty($newDocType) &&
+        trim((string) ($objectPath ?? '')) !== '';
+
+    $newIdentityStatus = !$hasIdentityDocument
+        ? 'Missing'
+        : ($identityChanged
+            ? 'Pending'
+            : $old['identity_status']);
+
+    $resetIdentityReview =
+        $identityChanged || !$hasIdentityDocument;
 
     $update = $pdo->prepare(
         "UPDATE users
@@ -259,33 +275,61 @@ try {
              address = :address,
              identity_doc_type = :doc_type,
              identity_doc_url = :doc_url,
-             identity_doc_verified =
-                 COALESCE(:verified, identity_doc_verified)
+            identity_status = :identity_status,
+
+            identity_reject_reason = CASE
+                WHEN :reset_reason THEN NULL
+                ELSE identity_reject_reason
+            END,
+
+            identity_verified_at = CASE
+                WHEN :reset_time THEN NULL
+                ELSE identity_verified_at
+            END,
+
+            identity_verified_by = CASE
+                WHEN :reset_staff THEN NULL
+                ELSE identity_verified_by
+            END
          WHERE user_id = :id
            AND role = 'customer'"
     );
 
     $update->bindValue(':name', $name);
     $update->bindValue(':phone', $phone);
+
     $update->bindValue(
         ':email',
         $email === '' ? null : $email
     );
+
     $update->bindValue(':address', $address);
-    $update->bindValue(
-        ':doc_type',
-        $docType !== ''
-            ? $docType
-            : ($old['identity_doc_type'] ?: null)
-    );
+    $update->bindValue(':doc_type', $newDocType);
     $update->bindValue(':doc_url', $objectPath);
+
     $update->bindValue(
-        ':verified',
-        $verified,
-        $verified === null
-            ? PDO::PARAM_NULL
-            : PDO::PARAM_BOOL
+        ':identity_status',
+        $newIdentityStatus
     );
+
+    $update->bindValue(
+        ':reset_reason',
+        $resetIdentityReview,
+        PDO::PARAM_BOOL
+    );
+
+    $update->bindValue(
+        ':reset_time',
+        $resetIdentityReview,
+        PDO::PARAM_BOOL
+    );
+
+    $update->bindValue(
+        ':reset_staff',
+        $resetIdentityReview,
+        PDO::PARAM_BOOL
+    );
+
     $update->bindValue(
         ':id',
         $customerId,

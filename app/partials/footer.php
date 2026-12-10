@@ -1,9 +1,9 @@
 <!-- Footer -->
-<footer class="bg-slate-950 pb-7 pt-[38px] text-sm text-slate-400">
+<footer class="bg-slate-950 pb-7 pt-9.5 text-sm text-slate-400">
     <div
-            class="mx-auto flex w-full max-w-[1048px] flex-wrap justify-between gap-10 px-6"
+            class="mx-auto flex w-full max-w-262 flex-wrap justify-between gap-10 px-6"
     >
-        <div class="max-w-[350px] leading-tight">
+        <div class="max-w-87.5 leading-tight">
             <h4 class="mb-2 font-semibold text-white">NovaPS</h4>
             <p>
                 PlayStation rental shop that offers PS3 and PS4 consoles and has a
@@ -35,11 +35,48 @@
             </ul>
         </div>
         <div class="leading-tight">
-            <h4 class="mb-2 font-semibold text-white">Contact Us</h4>
-            <p>WA: +62 812-3347-1034<br/>Time: 10:00 a.m. - 10:00 p.m.</p>
+
+            <h4 class="mb-2 font-semibold text-white">
+                Contact Us
+            </h4>
+
+            <?php
+                $supportNumber = admin_whatsapp_number();
+                $supportUrl = admin_whatsapp_url(
+                    'Halo admin NovaPS, saya ingin bertanya mengenai rental PlayStation.'
+                );
+            ?>
+
+            <?php if ($supportUrl !== null): ?>
+
+                <a
+                    href="<?= htmlspecialchars(
+                        $supportUrl,
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="transition-colors hover:text-white hover:underline"
+                >
+                    WA: +<?= htmlspecialchars(
+                        $supportNumber,
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>
+                </a>
+
+            <?php else: ?>
+
+                <p>WhatsApp support is currently unavailable.</p>
+
+            <?php endif; ?>
+
+            <p>Time: 10:00 a.m. - 10:00 p.m.</p>
+
         </div>
     </div>
-    <p class="mx-auto mt-[30px] w-full max-w-[1048px] px-6">
+    <p class="mx-auto mt-7.5 w-full max-w-262 px-6">
         © 2026 PS Rental. All rights reserved.
     </p>
 </footer>

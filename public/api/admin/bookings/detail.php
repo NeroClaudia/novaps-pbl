@@ -56,6 +56,9 @@ try {
             b.address_snapshot,
             b.delivery_latitude,
             b.delivery_longitude,
+            b.shipping_cost,
+            b.delivery_distance_meters,
+            b.delivery_duration_seconds,
             b.fulfillment_status,
             b.additional_notes,
             b.cancel_reason,
@@ -83,12 +86,18 @@ try {
             c.address AS customer_address,
             c.identity_doc_type,
             c.identity_doc_url,
-            c.identity_doc_verified,
+            c.identity_status,
 
             p.payment_id,
             p.payment_method,
             p.payment_status,
             p.payment_proof_url,
+            p.refund_status,
+            p.refund_amount,
+            p.refund_received_at,
+            p.refunded_at,
+            p.refunded_by,
+            p.refund_note,
             to_char(
                 p.payment_expires_at,
                 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'
@@ -227,11 +236,16 @@ try {
         ];
     }
 
-    // 3. Status dokumen identitas.
-    $identityUploaded = !empty($booking['identity_doc_url']);
-    $identityVerified = detailBoolean(
-        $booking['identity_doc_verified']
-    );
+    // 3. Status verifikasi identitas customer.
+
+    $identityUploaded = trim((string) ($booking['identity_doc_url'] ?? '')) !== '';
+
+    $identityStatus = $booking['identity_status'];
+
+    $identityVerified =
+        $identityStatus === 'Verified' &&
+        $identityUploaded &&
+        !empty($booking['identity_doc_type']);
 
     // 4. Status bukti dan verifikasi pembayaran.
     $proofUploaded = !empty($booking['payment_proof_url']);
@@ -261,8 +275,7 @@ try {
     }
 
     $canVerify = $booking['fulfillment_status'] === 'Pending'
-        && $identityUploaded
-        && !empty($booking['identity_doc_type'])
+        && $identityVerified
         && $paymentReady
         && $allBooked;
 
@@ -299,6 +312,15 @@ try {
         &&  (($booking['payment_method'] === 'QRIS' && $booking['payment_status'] === 'AwaitingVerification') || 
             ($booking['payment_method'] === 'Cash' && $booking['payment_status'] === 'Pending')) && $allBooked;
 
+    $canManageRefund =
+        $booking['fulfillment_status'] === 'Cancelled'
+        && $booking['payment_method'] === 'QRIS'
+        && in_array(
+            $booking['payment_status'],
+            ['Rejected', 'Expired', 'Cancelled'],
+            true
+        );
+
     // 6. Kirim detail booking ke dashboard admin.
     json_response([
         'success' => true,
@@ -308,8 +330,20 @@ try {
             'created_at' => $booking['created_at'],
             'address_snapshot' => $booking['address_snapshot'],
             'additional_notes' => $booking['additional_notes'],
-            'delivery_latitude' => $booking['delivery_latitude'] !== null ? (float) $booking['delivery_latitude'] : null,
-            'delivery_longitude' => $booking['delivery_longitude'] !== null ? (float) $booking['delivery_longitude'] : null,
+            'delivery_latitude' => $booking['delivery_latitude'] !== null 
+                    ? (float) $booking['delivery_latitude'] 
+                    : null,
+            'delivery_longitude' => $booking['delivery_longitude'] !== null 
+                    ? (float) $booking['delivery_longitude'] 
+                    : null,
+            'delivery_distance_meters' =>
+                $booking['delivery_distance_meters'] !== null
+                    ? (int) $booking['delivery_distance_meters']
+                    : null,
+            'delivery_duration_seconds' =>
+                $booking['delivery_duration_seconds'] !== null
+                    ? (int) $booking['delivery_duration_seconds']
+                    : null,
             'fulfillment_status' => $booking['fulfillment_status'],
             'scheduled_at' => $booking['scheduled_at'],
             'shipping_available_at' => $shippingAvailableAt?->format(DATE_ATOM),
@@ -326,7 +360,7 @@ try {
 
                 'identity_doc_type' => $booking['identity_doc_type'],
                 'identity_doc_uploaded' => $identityUploaded,
-                'identity_doc_verified' => $identityVerified
+                'identity_status' => $identityStatus,
             ],
 
             'payment' => [
@@ -344,7 +378,23 @@ try {
                 'verified_at' => $booking['payment_verified_at'],
                 'paid_at' => $booking['paid_at'],
 
-                'verified_by' => $booking['verified_by']
+                'verified_by' => $booking['verified_by'],
+
+                'refund_status' => $booking['refund_status'],
+
+                'refund_amount' => $booking['refund_amount'] !== null
+                    ? (float) $booking['refund_amount']
+                    : null,
+
+                'refund_received_at' => $booking['refund_received_at'],
+
+                'refunded_at' => $booking['refunded_at'],
+
+                'refunded_by' => $booking['refunded_by'] !== null
+                    ? (int) $booking['refunded_by']
+                    : null,
+
+                'refund_note' => $booking['refund_note'],
             ],
 
             'verification' => [
@@ -355,16 +405,18 @@ try {
                 'can_verify' => $canVerify,
                 'can_ship' => $canShip,
                 'can_deliver' => $canDeliver,
-                'can_reject' => $canReject
+                'can_reject' => $canReject,
+                'can_manage_refund' => $canManageRefund,
             ],
 
             'verified_by' => $booking['verified_by'],
             'staff_id' => $booking['staff_id'] !== null
                 ? (int) $booking['staff_id']
                 : null,
-
             'items_count' => count($items),
-            'total_cost' => $grandTotal,
+            'rental_subtotal' => $grandTotal,
+            'shipping_cost' => (int) $booking['shipping_cost'],
+            'total_cost' => $grandTotal + (int) $booking['shipping_cost'],
             'items' => $items
         ]
     ]);

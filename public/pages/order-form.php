@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../app/includes/bootstrap.php';
 require_once __DIR__ . '/../../app/functions/customers.php';
 require_once __DIR__ . '/../../app/functions/devices.php';
 require_once __DIR__ . '/../../app/functions/bookings.php';
+require_once __DIR__ . '/../../app/functions/delivery.php';
 
 $auth = require_customer_page();
 
@@ -490,7 +491,7 @@ foreach ($devices as $device) {
                   </h3>
 
                   <span id="cart-count" class="rounded-md bg-indigo-50 px-2.5 py-1.25 text-xs font-medium text-indigo-700">
-                      0/2 units
+                      0 units
                   </span>
 
               </div>
@@ -627,38 +628,35 @@ foreach ($devices as $device) {
 
               $initials = $initials !== '' ? $initials : 'U';
 
-              $identityUploaded = !empty(
-                  $profile['identity_doc_uploaded']
-              );
+              $identityUploaded = !empty($profile['identity_doc_uploaded']);
 
-              $identityVerified = !empty(
-                  $profile['identity_doc_verified']
-              );
+              $identityType = (string) ($profile['identity_doc_type'] ?? '');
 
-              $identityType = (string) (
-                  $profile['identity_doc_type'] ?? ''
-              );
+              $identityReady = $identityUploaded && $identityType !== '' && $profile['identity_status'] === 'Verified';
 
-              $identityReady =
-                  $identityUploaded && $identityType !== '';
+              if (!$identityUploaded || $identityType === '') {
+                $identityState = 'required';
+                $identityLabel = 'Not Uploaded';
 
-              if (!$identityReady) {
-                  $identityState = 'required';
-                  $identityLabel = 'Required';
-                  $identityMessage =
-                      'Complete your identity document in My Profile before checkout.';
+                $identityMessage = 'Upload your identity document in My Profile before checkout.';
 
-              } elseif ($identityVerified) {
-                  $identityState = 'verified';
-                  $identityLabel = 'Verified';
-                  $identityMessage =
-                      'Your identity document has been verified.';
+              } elseif($identityReady) {
+                $identityState = 'verified';
+                $identityLabel = 'Verified';
+
+                $identityMessage = 'Your identity has been verified';
+
+              } elseif ($profile['identity_status'] === 'Rejected') {
+                $identityState = 'rejected';
+                $identityLabel = 'Rejected';
+
+                $identityMessage = 'Your identity was rejected. Please review the rejection reason and update your identity in My Profile.';
 
               } else {
-                  $identityState = 'pending';
-                  $identityLabel = 'Pending Verification';
-                  $identityMessage =
-                      'Your document will be reviewed by an administrator.';
+                $identityState = 'pending';
+                $identityLabel = 'Pending Verification';
+
+                $identityMessage = 'Please wait for admin verification before placing an order.';
               }
           ?>
 
@@ -892,6 +890,19 @@ foreach ($devices as $device) {
                                       ) ?>
                                   </p>
 
+                                  <?php if (!$identityReady): ?>
+
+                                    <a
+                                        href="/pages/account.php"
+                                        class="mt-2 inline-flex text-xs font-semibold text-indigo-700 hover:underline"
+                                    >
+                                        <?= $identityState === 'pending'
+                                            ? 'View Identity Status'
+                                            : 'Update Identity Document' ?>
+                                    </a>
+
+                                  <?php endif; ?>
+
                               </div>
 
                           </div>
@@ -937,8 +948,11 @@ foreach ($devices as $device) {
                               <p
                                   id="delivery-address-hint"
                                   class="novaps-customer-hint"
+                                  role="status"
+                                  aria-live="polite"
                               >
-                                  Enter the complete delivery address.
+                                Select a location on the map to detect your
+                                address, or enter it manually.
                               </p>
 
                           </div>
@@ -1124,6 +1138,108 @@ foreach ($devices as $device) {
                       id="delivery-longitude"
                       name="delivery_longitude"
                   />
+
+                  <!-- Delivery Estimate -->
+                    <div class="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+
+                        <div class="mb-3 flex items-center justify-between gap-2">
+
+                            <strong class="text-sm text-slate-900">
+                                Delivery Estimate
+                            </strong>
+
+                            <span
+                                id="delivery-quote-state"
+                                class="text-xs text-slate-500"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                Select a location
+                            </span>
+
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+
+                            <div class="rounded-lg bg-slate-50 p-3">
+
+                                <p class="text-xs text-slate-500">
+                                    Estimated Distance
+                                </p>
+
+                                <strong
+                                    id="delivery-distance"
+                                    class="mt-1 block text-lg text-slate-900"
+                                >
+                                    —
+                                </strong>
+
+                            </div>
+
+                            <div class="rounded-lg bg-slate-50 p-3">
+
+                                <p class="text-xs text-slate-500">
+                                    Estimated Travel
+                                </p>
+
+                                <strong
+                                    id="delivery-duration"
+                                    class="mt-1 block text-lg text-slate-900"
+                                >
+                                    —
+                                </strong>
+
+                            </div>
+
+                        </div>
+
+                        <div class="mt-3 flex items-center justify-between
+                                    gap-3 border-t border-slate-200 pt-3">
+
+                            <div>
+
+                                <p class="text-sm font-medium text-slate-700">
+                                    Shipping Estimate
+                                </p>
+
+                                <p
+                                    id="delivery-rate"
+                                    class="mt-1 text-xs text-slate-500"
+                                >
+                                    Select your destination
+                                </p>
+
+                            </div>
+
+                            <strong
+                                id="delivery-shipping-cost"
+                                class="text-xl font-bold text-indigo-600"
+                            >
+                                —
+                            </strong>
+
+                        </div>
+
+                        <p
+                            id="delivery-estimate-hint"
+                            class="mt-3 text-xs leading-relaxed text-slate-500"
+                        >
+                            Delivery distance is estimated using a correction factor.
+                            Travel time is approximate and excludes traffic conditions.
+                        </p>
+
+                        <button
+                            type="button"
+                            id="retry-delivery-quote"
+                            class="mt-3 rounded-lg border border-slate-300
+                                px-3 py-2 text-xs font-medium text-slate-700
+                                hover:bg-slate-50"
+                            hidden
+                        >
+                            Retry Calculation
+                        </button>
+
+                    </div>
 
                   <!-- Delivery Information -->
                   <div class="novaps-delivery-info">
@@ -1401,6 +1517,16 @@ foreach ($devices as $device) {
 
                         <div class="novaps-summary-line">
 
+                            <span>Shipping Cost</span>
+
+                            <strong id="summary-shipping-cost">
+                                —
+                            </strong>
+
+                        </div>
+
+                        <div class="novaps-summary-line">
+
                             <span>Payment Method</span>
 
                             <strong id="summary-payment-method">
@@ -1415,10 +1541,11 @@ foreach ($devices as $device) {
                     <div class="novaps-summary-total">
 
                         <div>
+                            <span>Total Payment</span>
 
-                            <span>Rental Total</span>
-
-                            <small>Delivery fee not included.</small>
+                            <small id="summary-total-hint">
+                                Rental and shipping costs.
+                            </small>
 
                         </div>
 
@@ -1460,7 +1587,7 @@ foreach ($devices as $device) {
                             ></span>
 
                             <span>
-                                <span>Identity document completed</span>
+                                <span>Identity verified</span>
                                 <small class="novaps-check-state">
                                     Required
                                 </small>
@@ -1478,7 +1605,7 @@ foreach ($devices as $device) {
                             ></span>
 
                             <span>
-                                <span>Delivery location selected</span>
+                                <span>Delivery information completed</span>
                                 <small class="novaps-check-state">
                                     Required
                                 </small>
@@ -1524,6 +1651,7 @@ foreach ($devices as $device) {
             [
                 'customer' => $profile,
                 'prices' => $prices,
+                'shipping_enabled' => shipping_enabled(),
             ],
             JSON_HEX_TAG |
             JSON_HEX_AMP |

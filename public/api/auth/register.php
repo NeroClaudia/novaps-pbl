@@ -158,7 +158,7 @@ try {
         password_hash,
         recovery_pin_hash,
         identity_doc_type,
-        identity_doc_verified
+        identity_status
     )
     VALUES (
         'customer',
@@ -169,7 +169,7 @@ try {
         :password_hash,
         :recovery_pin_hash,
         :identity_doc_type,
-        FALSE
+        'Missing'
     )
     RETURNING
         user_id,
@@ -211,7 +211,7 @@ try {
 
     $update = $pdo->prepare(
         "UPDATE users
-         SET identity_doc_url = :identity_doc_url
+         SET identity_doc_url = :identity_doc_url, identity_status = 'Pending'
          WHERE user_id = :user_id
            AND role = 'customer'"
     );
@@ -262,20 +262,52 @@ try {
     json_error('SERVER_ERROR', 'Registrasi gagal diproses', 500);
 }
 
-/* ---------- Success response ---------- */
 
-// Tidak otomatis login.
-// Customer tetap masuk lewat auth/login.php.
+/* ---------- Automatic Login ---------- */
+
+$autoLogin = false;
+
+try {
+
+    renew_auth_session();
+
+    $_SESSION['auth'] = [
+        'user_id' => $userId,
+        'full_name' => $user['full_name'],
+        'role' => 'customer',
+        'password_fingerprint' =>
+            hash('sha256', $passwordHash)
+    ];
+
+    $autoLogin = session_write_close();
+
+} catch (Throwable $e) {
+
+    unset($_SESSION['auth']);
+
+    error_log(
+        'Registration Auto Login Error: ' .
+        $e->getMessage()
+    );
+}
+
+
+/* ---------- Success Response ---------- */
+
 json_response([
     'success' => true,
     'message' => 'Akun berhasil dibuat',
+
     'data' => [
         'user_id' => $userId,
         'full_name' => $user['full_name'],
+        'role' => 'customer',
         'phone' => $user['phone'],
         'email' => $user['email'],
         'identity_doc_type' => $docType,
         'identity_doc_uploaded' => true,
-        'identity_doc_verified' => false
+        'identity_status' => 'Pending',
+        'auto_login' => $autoLogin
     ]
 ], 201);
+

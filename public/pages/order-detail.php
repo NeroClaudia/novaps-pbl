@@ -91,6 +91,49 @@ $scheduledDelivery = $isPreOrder
 
 $proofSubmitted = $isQris && ($booking['payment']['proof_uploaded'] || in_array($status, ['AwaitingVerification', 'Paid', 'Rejected'], true));
 
+$needsPaymentAssistance =
+    $isTerminal && $isQris;
+
+$refundStatus = $booking['payment']['refund_status'] ?? 'NotRequired';
+
+$refundAmount =
+    $booking['payment']['refund_amount'] ?? null;
+
+$refundLabel = match ($refundStatus) {
+    'UnderReview' => 'Under Review',
+    'Pending' => 'Pending Refund',
+    'Refunded' => 'Refunded',
+    default => 'Not Required'
+};
+
+$refundMessage = match ($refundStatus) {
+    'UnderReview' =>
+        'Our admin needs to confirm whether your payment was received. Please contact us if you have already transferred your payment.',
+
+    'Pending' =>
+        'Your payment has been confirmed. Please contact our admin to arrange your manual refund.',
+
+    'Refunded' =>
+        'Your refund has been processed manually by our admin.',
+
+    default =>
+        'No refund is currently recorded as required. If you believe you have transferred a payment, please contact our admin.'
+};
+
+$refundTone = match ($refundStatus) {
+    'Refunded' => 'bg-green-100 text-green-800',
+    'Pending', 'UnderReview' => 'bg-amber-100 text-amber-800',
+    default => 'bg-slate-100 text-slate-600'
+};
+
+$supportMessage = $needsPaymentAssistance
+    ? 'Halo admin NovaPS, saya membutuhkan bantuan terkait pembayaran atau pengembalian dana untuk pesanan ' . $bookingCode . '.'
+    : 'Halo admin NovaPS, saya membutuhkan bantuan terkait pesanan ' . $bookingCode . '.';
+
+$orderSupportUrl = admin_whatsapp_url(
+    $supportMessage
+);
+
 $returnedCount = count(array_filter($rentalStatuses, static fn(string $value): bool => $value === 'Returned'));
 
 $totalItems = count($rentalStatuses);
@@ -276,9 +319,9 @@ $view = match (true) {
 
     $status === 'Rejected' => [
         'title' => 'Order Rejected',
-        'subtitle' => 'Your payment was rejected.',
+        'subtitle' => 'Your order could not be processed.',
         'reason' => $booking['cancel_reason'] ?? '',
-        'note' => 'Please contact the admin for assistance.',
+        'note' => 'Please review the rejection reason and contact our admin for assistance.',
         'tone' => 'text-red-500',
         'glyph' => 'cross'
     ],
@@ -780,9 +823,51 @@ function detail_timeline_date(?string $value): string
 
             <div class="my-1.5 border-t border-slate-300"></div>
 
+            <div class="flex justify-between gap-4 py-0.5">
+                <span>Rental Subtotal</span>
+
+                <span>
+                    <?= detail_money($booking['rental_subtotal']) ?>
+                </span>
+            </div>
+
+            <div class="flex justify-between gap-4 py-0.5">
+                <span>Shipping Cost</span>
+
+                <span>
+                    <?= detail_money($booking['shipping_cost']) ?>
+                </span>
+            </div>
+
+            <?php if ($booking['delivery_distance_meters'] !== null): ?>
+
+                <div class="flex justify-between gap-4 py-1 text-sm text-slate-500">
+
+                    <span>Estimated Delivery Distance</span>
+
+                    <span>
+                        <?= number_format(
+                            $booking['delivery_distance_meters'] / 1000,
+                            2,
+                            '.',
+                            ''
+                        ) ?> km
+                    </span>
+
+                </div>
+
+            <?php endif; ?>
+
+            <div class="my-1.5 border-t border-slate-300"></div>
+
             <div class="flex justify-between gap-4 pt-1.5 font-display font-bold">
-                <span>Total</span>
-                <span><?= detail_money($booking['total_cost']) ?></span>
+
+                <span>Total Payment</span>
+
+                <span>
+                    <?= detail_money($booking['total_cost']) ?>
+                </span>
+
             </div>
 
         </div>
@@ -791,7 +876,124 @@ function detail_timeline_date(?string $value): string
           id="note"
           class="mx-auto mt-8 max-w-xs text-center text-slate-500"
         ><?= detail_escape($view['note']) ?></p>
+
+        <?php if ($needsPaymentAssistance): ?>
+
+            <section class="mx-auto mt-5 max-w-lg space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-left">
+
+                <h3 class="font-semibold">
+                    Refund Information
+                </h3>
+
+                <div class="flex items-center justify-between gap-3">
+
+                    <span class="text-sm text-slate-500">
+                        Refund Status
+                    </span>
+
+                    <span class="rounded-full px-3 py-1 text-xs font-semibold <?= detail_escape($refundTone) ?>">
+
+                        <?= detail_escape($refundLabel) ?>
+
+                    </span>
+
+                </div>
+
+                <?php if ($refundAmount !== null): ?>
+
+                    <div class="flex items-center justify-between gap-3">
+
+                        <span class="text-sm text-slate-500">
+                            Refund Amount
+                        </span>
+
+                        <strong>
+                            <?= detail_money($refundAmount) ?>
+                        </strong>
+
+                    </div>
+
+                <?php endif; ?>
+
+                <?php if (
+                    $refundStatus === 'Refunded' &&
+                    !empty($booking['payment']['refunded_at'])
+                ): ?>
+
+                    <div class="flex items-center justify-between gap-3">
+
+                        <span class="text-sm text-slate-500">
+                            Refunded At
+                        </span>
+
+                        <span class="text-sm">
+
+                            <?= detail_escape(
+                                (new DateTimeImmutable(
+                                    $booking['payment']['refunded_at']
+                                ))
+                                    ->setTimezone(
+                                        new DateTimeZone('Asia/Jakarta')
+                                    )
+                                    ->format('d M Y, H:i') . ' WIB'
+                            ) ?>
+
+                        </span>
+
+                    </div>
+
+                <?php endif; ?>
+
+                <p class="text-sm leading-relaxed text-slate-600">
+
+                    <?= detail_escape($refundMessage) ?>
+
+                </p>
+
+                <?php if (!empty($booking['payment']['refund_note'])): ?>
+
+                    <div class="rounded-md bg-slate-50 p-3">
+
+                        <p class="mb-1 text-xs font-semibold text-slate-500">
+                            Admin Note
+                        </p>
+
+                        <p class="wrap-anywhere text-sm text-slate-700">
+
+                            <?= detail_escape(
+                                $booking['payment']['refund_note']
+                            ) ?>
+
+                        </p>
+
+                    </div>
+
+                <?php endif; ?>
+
+            </section>
+
+        <?php endif; ?>
+
         <div class="mt-4 flex flex-wrap justify-center gap-4 sm:gap-6">
+
+            <?php if ($orderSupportUrl !== null): ?>
+
+                <a
+                    href="<?= detail_escape($orderSupportUrl) ?>"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn inline-flex items-center justify-center gap-2 bg-green-600 px-6 py-2.5 text-base font-semibold text-white hover:bg-green-700"
+                >
+                    Contact Admin via WhatsApp
+                </a>
+
+            <?php else: ?>
+
+                <p class="w-full text-center text-sm text-slate-500">
+                    WhatsApp support is currently unavailable.
+                </p>
+
+            <?php endif; ?>
 
             <?php  
                 if (($booking['payment_method'] === 'Cash' && in_array($status, ['Pending', 'Paid'], true))

@@ -26,18 +26,18 @@ function get_unpaid_booking(PDO $pdo, int $customerId): ?array
                 SELECT COALESCE(SUM(r.total_cost), 0)
                 FROM v_rental r
                 WHERE r.booking_id = b.booking_id
-            ) AS total_cost
+            ) + b.shipping_cost AS total_cost
         FROM booking b
         JOIN payment p
             ON p.booking_id = b.booking_id
         WHERE b.customer_id = :customer_id
-          AND b.fulfillment_status = 'Pending'
-          AND p.payment_status = 'Pending'
-          AND (
-              p.payment_expires_at IS NULL
-              OR p.payment_expires_at > statement_timestamp()
-          )
-        ORDER BY b.booking_id DESC
+        AND b.fulfillment_status = 'Pending'
+        AND p.payment_status = 'Pending'
+        AND p.payment_method = 'QRIS'
+        AND p.payment_expires_at > statement_timestamp()
+        ORDER BY
+            p.payment_expires_at ASC,
+            b.booking_id ASC
         LIMIT 1"
     );
 
@@ -74,10 +74,17 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
             b.cancel_reason,
             b.cancelled_at,
             b.address_snapshot,
+            b.shipping_cost,
+            b.delivery_distance_meters,
+            b.delivery_duration_seconds,
             u.full_name,
             p.payment_method,
             p.payment_status,
             p.payment_verified_at,
+            p.refund_status,
+            p.refund_amount,
+            p.refunded_at,
+            p.refund_note,
             (p.payment_proof_url IS NOT NULL AND p.payment_proof_url <> '') AS proof_uploaded,
             to_char(
                 p.payment_expires_at,
@@ -179,10 +186,27 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
         'verified_at' => $first['payment_verified_at'],
         'proof_uploaded' => in_array($first['proof_uploaded'], [true, 1, '1', 't', 'true'], true),
         'expires_at' => $first['expires_at'],
-        'seconds_left' => $first['seconds_left'] !== null ? (int) $first['seconds_left'] : null
+        'seconds_left' => $first['seconds_left'] !== null ? (int) $first['seconds_left'] : null,
+        'refund_status' => $first['refund_status'],
+        'refund_amount' => $first['refund_amount'] !== null
+            ? (float) $first['refund_amount']
+            : null,
+        'refunded_at' => $first['refunded_at'],
+        'refund_note' => $first['refund_note'],
       ],
-      'items' => $items,
-      'total_cost' => $grandTotal
+        'items' => $items,
+        'rental_subtotal' => $grandTotal,
+        'shipping_cost' => (int) $first['shipping_cost'],
+        'delivery_distance_meters' =>
+            $first['delivery_distance_meters'] !== null
+                ? (int) $first['delivery_distance_meters']
+                : null,
+        'delivery_duration_seconds' =>
+            $first['delivery_duration_seconds'] !== null
+                ? (int) $first['delivery_duration_seconds']
+                : null,
+        'total_cost' =>
+            $grandTotal + (int) $first['shipping_cost']
     ];
 }
 
@@ -205,13 +229,14 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
             p.payment_status,
             p.payment_expires_at,
             p.payment_proof_url,
+            b.shipping_cost,
             COALESCE(
                 (
                     SELECT SUM(r.total_cost)
                     FROM v_rental r
                     WHERE r.booking_id = b.booking_id
                 ), 0
-            ) AS total_cost
+            ) + b.shipping_cost AS total_cost
          FROM booking b
          JOIN payment p ON p.booking_id = b.booking_id
          WHERE b.customer_id = :customer_id
@@ -333,6 +358,8 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
             'completed_at' => $booking['completed_at'],
             'status' => $uiStatus,
             'rental_statuses' => $rentalStatuses,
+            'shipping_cost' => (int) $booking['shipping_cost'],
+            'rental_subtotal' => (float) $booking['total_cost'] - (int) $booking['shipping_cost'],
             'total_cost' => (float) $booking['total_cost'],
             'payment' => [
                 'expires_at' => $expiresAt?->format(DATE_ATOM),

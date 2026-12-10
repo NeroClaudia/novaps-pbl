@@ -247,7 +247,12 @@ function expire_unpaid_bookings(PDO $pdo): void
     $pdo->exec(
         "WITH expired AS (
             UPDATE payment
-            SET payment_status = 'Expired'
+            SET payment_status = 'Expired',
+                refund_status = CASE
+                    WHEN payment_method = 'QRIS'
+                        THEN 'UnderReview'
+                    ELSE 'NotRequired'
+                END
             WHERE payment_status = 'Pending'
               AND payment_expires_at IS NOT NULL
               AND payment_expires_at <= statement_timestamp()
@@ -351,5 +356,41 @@ function customer_has_overdue_rental(PDO $pdo, int $customerId): bool
         $pdo,
         $customerId
     ) !== null;
+}
+
+function admin_whatsapp_number(): ?string
+{
+    $number = trim(
+        (string) env('ADMIN_WHATSAPP_NUMBER', '')
+    );
+
+    $number = preg_replace('/\D+/', '', $number);
+
+    if (str_starts_with($number, '08')) {
+        $number = '62' . substr($number, 1);
+    }
+
+    if (!preg_match('/^628[0-9]{8,12}$/D', $number)) {
+        return null;
+    }
+
+    return $number;
+}
+
+function admin_whatsapp_url(string $message = ''): ?string
+{
+    $number = admin_whatsapp_number();
+
+    if ($number === null) {
+        return null;
+    }
+
+    $url = 'https://wa.me/' . $number;
+
+    if ($message !== '') {
+        $url .= '?text=' . rawurlencode($message);
+    }
+
+    return $url;
 }
 
