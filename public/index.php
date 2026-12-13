@@ -179,24 +179,65 @@ foreach(['PS3', 'PS4'] as $category) {
 <section class="gaming-section bg-slate-800 pb-16 pt-15.5 text-white">
     <div class="gaming-background" aria-hidden="true"></div>
     <div class="gaming-grid" aria-hidden="true"></div>
-    <svg aria-hidden="true" class="gaming-decoration gaming-stripe-top">
-        <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(255,255,255,0.18)" stroke-width="6" stroke-linecap="round"/>
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-top"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(255,255,255,0.18)"
+              stroke-width="6"
+              stroke-linecap="round"/>
     </svg>
-    <svg aria-hidden="true" class="gaming-decoration gaming-stripe-bottom">
-        <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(129,140,248,0.22)" stroke-width="6" stroke-linecap="round"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-bottom"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(129,140,248,0.22)"
+              stroke-width="6"
+              stroke-linecap="round"/>
     </svg>
-    <div aria-hidden="true" style="position:absolute; bottom:0; right:0; width:260px; height:150px; z-index:0; pointer-events:none; opacity:0.5; background-image: radial-gradient(rgba(129,140,248,0.4) 2px, transparent 2.6px); background-size:14px 14px;"></div>
-    <svg aria-hidden="true" class="gaming-decoration gaming-triangle">
-        <polygon points="32,6 58,52 6,52" stroke="rgba(52,211,153,0.30)" stroke-width="3" stroke-linejoin="round"/>
+
+    <div class="gaming-halftone" aria-hidden="true"></div>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-triangle"
+         width="64" height="58"
+         viewBox="0 0 64 58" fill="none">
+        <polygon points="32,6 58,52 6,52"
+                 stroke="rgba(52,211,153,0.30)"
+                 stroke-width="3"
+                 stroke-linejoin="round"/>
     </svg>
-    <svg aria-hidden="true" class="gaming-decoration gaming-circle">
-        <circle cx="44" cy="44" r="36" stroke="rgba(248,113,113,0.22)" stroke-width="3"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-circle"
+         width="88" height="88"
+         viewBox="0 0 88 88" fill="none">
+        <circle cx="44" cy="44" r="36"
+                stroke="rgba(248,113,113,0.22)"
+                stroke-width="3"/>
     </svg>
-    <svg aria-hidden="true" class="gaming-decoration gaming-square">
-        <rect x="10" y="10" width="40" height="40" stroke="rgba(244,114,182,0.22)" stroke-width="3" transform="rotate(12 30 30)"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-square"
+         width="60" height="60"
+         viewBox="0 0 60 60" fill="none">
+        <rect x="10" y="10" width="40" height="40"
+              stroke="rgba(244,114,182,0.22)"
+              stroke-width="3"
+              transform="rotate(12 30 30)"/>
     </svg>
-    <svg aria-hidden="true" class="gaming-decoration gaming-cross">
-        <path d="M12 12L44 44M44 12L12 44" stroke="rgba(96,165,250,0.28)" stroke-width="3" stroke-linecap="round"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-cross"
+         width="56" height="56"
+         viewBox="0 0 56 56" fill="none">
+        <path d="M12 12L44 44M44 12L12 44"
+              stroke="rgba(96,165,250,0.28)"
+              stroke-width="3"
+              stroke-linecap="round"/>
     </svg>
     <div class="wrap relative z-10">
         <h2 class="mb-10 font-display text-[44px] font-bold max-md:text-4xl">
@@ -292,24 +333,66 @@ foreach(['PS3', 'PS4'] as $category) {
 <section id="steps" class="gaming-section gaming-section--light bg-white pb-12.5 pt-14">
     <div class="gaming-background" aria-hidden="true"></div>
     <div class="gaming-grid" aria-hidden="true"></div>
-    <svg aria-hidden="true" style="position:absolute; top:24px; right:32px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
-        <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(0,0,0,0.12)" stroke-width="6" stroke-linecap="round"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-top"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(0,0,0,0.12)"
+              stroke-width="6"
+              stroke-linecap="round"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:20px; left:32px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
-        <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(99,102,241,0.14)" stroke-width="6" stroke-linecap="round"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-bottom"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(99,102,241,0.14)"
+              stroke-width="6"
+              stroke-linecap="round"/>
     </svg>
-    <div aria-hidden="true" style="position:absolute; bottom:0; right:0; width:260px; height:150px; z-index:0; pointer-events:none; opacity:0.35; background-image: radial-gradient(rgba(99,102,241,0.25) 2px, transparent 2.6px); background-size:14px 14px;"></div>
-    <svg aria-hidden="true" style="position:absolute; top:60px; right:220px; z-index:0; pointer-events:none;" width="64" height="58" viewBox="0 0 64 58" fill="none">
-        <polygon points="32,6 58,52 6,52" stroke="rgba(16,185,129,0.22)" stroke-width="3" stroke-linejoin="round"/>
+
+    <div class="gaming-halftone" aria-hidden="true"></div>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-triangle"
+         width="64" height="58"
+         viewBox="0 0 64 58" fill="none">
+        <polygon points="32,6 58,52 6,52"
+                 stroke="rgba(16,185,129,0.22)"
+                 stroke-width="3"
+                 stroke-linejoin="round"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; top:116px; right:-36px; z-index:0; pointer-events:none;" width="88" height="88" viewBox="0 0 88 88" fill="none">
-        <circle cx="44" cy="44" r="36" stroke="rgba(239,68,68,0.18)" stroke-width="3"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-circle"
+         width="88" height="88"
+         viewBox="0 0 88 88" fill="none">
+        <circle cx="44" cy="44" r="36"
+                stroke="rgba(239,68,68,0.18)"
+                stroke-width="3"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:72px; left:-24px; z-index:0; pointer-events:none;" width="60" height="60" viewBox="0 0 60 60" fill="none">
-        <rect x="10" y="10" width="40" height="40" stroke="rgba(236,72,153,0.18)" stroke-width="3" transform="rotate(12 30 30)"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-square"
+         width="60" height="60"
+         viewBox="0 0 60 60" fill="none">
+        <rect x="10" y="10" width="40" height="40"
+              stroke="rgba(236,72,153,0.18)"
+              stroke-width="3"
+              transform="rotate(12 30 30)"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:26px; right:60px; z-index:0; pointer-events:none;" width="56" height="56" viewBox="0 0 56 56" fill="none">
-        <path d="M12 12L44 44M44 12L12 44" stroke="rgba(147,197,253,0.22)" stroke-width="3" stroke-linecap="round"/>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-cross"
+         width="56" height="56"
+         viewBox="0 0 56 56" fill="none">
+        <path d="M12 12L44 44M44 12L12 44"
+              stroke="rgba(147,197,253,0.22)"
+              stroke-width="3"
+              stroke-linecap="round"/>
     </svg>
     <div class="wrap relative z-10">
         <h2 class="mb-10 font-display text-[44px] font-bold max-md:text-4xl">
