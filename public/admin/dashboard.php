@@ -70,6 +70,7 @@ $staffName = htmlspecialchars(
     />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/admin-order-detail.css') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -661,12 +662,12 @@ $staffName = htmlspecialchars(
       aria-modal="true"
       aria-labelledby="orderModalTitle"
       aria-hidden="true"
-      class="group invisible fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 opacity-0 transition-all duration-200 data-open:visible data-open:opacity-100"
+      class="order-detail-dialog translate-y-4 scale-95 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
     >
       <div
         class="max-h-[92vh] w-full max-w-145 translate-y-4 scale-95 overflow-y-auto rounded-xl bg-white p-6 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
       >
-        <div class="flex items-start justify-between gap-4">
+        <div class="order-detail-header">
           <h2
             id="orderModalTitle"
             class="font-display text-xl font-bold text-black"
@@ -694,7 +695,7 @@ $staffName = htmlspecialchars(
             </svg>
           </button>
         </div>
-        <div id="orderBody" class="mt-3"></div>
+        <div id="orderBody" class="od-content"></div>
         <div id="rejectBox" hidden class="mt-4 rounded-md bg-red-50 p-3">
           <label
             for="rejectReason"
@@ -721,10 +722,7 @@ $staffName = htmlspecialchars(
             Confirm reject
           </button>
         </div>
-        <div
-          id="orderActions"
-          class="mt-5 flex flex-wrap justify-end gap-3"
-        ></div>
+        <div id="orderActions"></div>
       </div>
     </div>
     <div

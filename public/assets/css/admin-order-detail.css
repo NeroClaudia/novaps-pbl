@@ -1,0 +1,504 @@
+
+/* ========================================
+   NovaPS - Admin Order Detail
+   ======================================== */
+
+/* Modal container */
+
+#orderModal .order-detail-dialog {
+    width: 100%;
+    max-width: 960px;
+    max-height: 92vh;
+    padding: 24px;
+    overflow-y: auto;
+    background: #f8fafc;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+}
+
+/* Modal header */
+
+#orderModal .order-detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+#orderModal #orderModalTitle {
+    font-size: 24px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+/* Main content */
+
+#orderModal .od-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* Booking overview */
+
+#orderModal .od-overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#orderModal .od-booking-code {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+#orderModal .od-eyebrow {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+/* Status cards */
+
+#orderModal .od-status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+#orderModal .od-status-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+#orderModal .od-status-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+/* Status badge */
+
+#orderModal .od-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+#orderModal .od-badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+#orderModal .od-badge--neutral {
+    color: #475569;
+    background: #f1f5f9;
+}
+
+#orderModal .od-badge--success {
+    color: #15803d;
+    background: #dcfce7;
+}
+
+#orderModal .od-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+#orderModal .od-badge--danger {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+#orderModal .od-badge--info {
+    color: #4338ca;
+    background: #e0e7ff;
+}
+
+#orderModal .od-badge--delivery {
+    color: #0369a1;
+    background: #e0f2fe;
+}
+
+/* Main two-column layout */
+
+#orderModal .od-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+#orderModal .od-column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* Information cards */
+
+#orderModal .od-card {
+    min-width: 0;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+#orderModal .od-card-title {
+    margin: 0 0 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+/* Detail rows */
+
+#orderModal .od-detail-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 7px 0;
+    font-size: 13px;
+}
+
+#orderModal .od-detail-label {
+    color: #64748b;
+    font-weight: 500;
+}
+
+#orderModal .od-detail-value {
+    min-width: 0;
+    max-width: 100%;
+    color: #1e293b;
+    font-weight: 500;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+/* Customer information */
+
+#orderModal .od-customer-name {
+    margin-bottom: 6px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+#orderModal .od-whatsapp {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 150ms;
+}
+
+#orderModal .od-whatsapp:hover {
+    background: #dcfce7;
+}
+
+/* Rental items */
+
+#orderModal .od-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+}
+
+#orderModal .od-item + .od-item {
+    border-top: 1px solid #e2e8f0;
+}
+
+#orderModal .od-item-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    color: #4338ca;
+    background: #eef2ff;
+}
+
+#orderModal .od-item-info {
+    flex: 1;
+    min-width: 0;
+}
+
+#orderModal .od-item-name {
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+#orderModal .od-item-duration {
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+#orderModal .od-item-price {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+/* Payment summary */
+
+#orderModal .od-payment-summary {
+    background: #ffffff;
+}
+
+#orderModal .od-payment-total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+#orderModal .od-total-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+#orderModal .od-total-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #4338ca;
+}
+
+#orderModal .od-payment-note {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+/* Alert */
+
+#orderModal .od-alert {
+    padding: 14px 16px;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+#orderModal .od-alert-title {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#orderModal .od-alert--warning {
+    border-color: #fde68a;
+    border-left-color: #d97706;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+/* Collapsible delivery map */
+
+#orderModal .od-map-details {
+    margin-top: 12px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+#orderModal .od-map-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    cursor: pointer;
+    list-style: none;
+    background: #f8fafc;
+    color: #4338ca;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#orderModal .od-map-toggle::-webkit-details-marker {
+    display: none;
+}
+
+#orderModal .od-map-toggle::after {
+    content: "+";
+    font-size: 18px;
+}
+
+#orderModal .od-map-details[open] .od-map-toggle::after {
+    content: "−";
+}
+
+#orderModal .od-map-toggle:hover {
+    background: #eef2ff;
+}
+
+#orderModal .od-map-toggle:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: -2px;
+}
+
+#orderModal .od-map-content {
+    padding: 10px;
+}
+
+#orderModal .admin-delivery-map {
+    width: 100%;
+    height: 220px;
+    overflow: hidden;
+    border-radius: 8px;
+    isolation: isolate;
+}
+
+#orderModal .od-map-coordinates {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #64748b;
+    overflow-wrap: anywhere;
+}
+
+#orderModal .od-map-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #2563eb;
+    font-size: 12px;
+    text-decoration: underline;
+}
+
+/* Payment document */
+
+#orderModal .od-document {
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+#orderModal .od-document img {
+    width: 100%;
+    max-height: 320px;
+    margin-top: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+/* Action area */
+
+#orderModal #orderActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+
+#orderModal #orderActions:empty {
+    display: none;
+}
+
+/* Responsive */
+
+@media (max-width: 767px) {
+    #orderModal .order-detail-dialog {
+        max-width: 100%;
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    #orderModal .od-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #orderModal .od-card {
+        padding: 14px;
+    }
+
+    #orderModal .od-item {
+        flex-wrap: wrap;
+    }
+
+    #orderModal .od-item-price {
+        margin-left: auto;
+    }
+
+    #orderModal .od-total-value {
+        font-size: 20px;
+    }
+
+    #orderModal #orderActions > button {
+        flex-grow: 1;
+    }
+}
+
+@media (max-width: 380px) {
+    #orderModal .od-status-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #orderModal,
+    #orderModal .order-detail-dialog,
+    #orderModal .od-whatsapp {
+        transition: none;
+    }
+}
