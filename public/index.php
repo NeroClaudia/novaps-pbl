@@ -179,23 +179,23 @@ foreach(['PS3', 'PS4'] as $category) {
 <section class="gaming-section bg-slate-800 pb-16 pt-15.5 text-white">
     <div class="gaming-background" aria-hidden="true"></div>
     <div class="gaming-grid" aria-hidden="true"></div>
-    <svg aria-hidden="true" style="position:absolute; top:16px; right:24px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-stripe-top">
         <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(255,255,255,0.18)" stroke-width="6" stroke-linecap="round"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:12px; left:24px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-stripe-bottom">
         <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(129,140,248,0.22)" stroke-width="6" stroke-linecap="round"/>
     </svg>
     <div aria-hidden="true" style="position:absolute; bottom:0; right:0; width:260px; height:150px; z-index:0; pointer-events:none; opacity:0.5; background-image: radial-gradient(rgba(129,140,248,0.4) 2px, transparent 2.6px); background-size:14px 14px;"></div>
-    <svg aria-hidden="true" style="position:absolute; top:52px; right:215px; z-index:0; pointer-events:none;" width="64" height="58" viewBox="0 0 64 58" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-triangle">
         <polygon points="32,6 58,52 6,52" stroke="rgba(52,211,153,0.30)" stroke-width="3" stroke-linejoin="round"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; top:108px; right:-28px; z-index:0; pointer-events:none;" width="88" height="88" viewBox="0 0 88 88" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-circle">
         <circle cx="44" cy="44" r="36" stroke="rgba(248,113,113,0.22)" stroke-width="3"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:64px; left:-16px; z-index:0; pointer-events:none;" width="60" height="60" viewBox="0 0 60 60" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-square">
         <rect x="10" y="10" width="40" height="40" stroke="rgba(244,114,182,0.22)" stroke-width="3" transform="rotate(12 30 30)"/>
     </svg>
-    <svg aria-hidden="true" style="position:absolute; bottom:18px; right:52px; z-index:0; pointer-events:none;" width="56" height="56" viewBox="0 0 56 56" fill="none">
+    <svg aria-hidden="true" class="gaming-decoration gaming-cross">
         <path d="M12 12L44 44M44 12L12 44" stroke="rgba(96,165,250,0.28)" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <div class="wrap relative z-10">
@@ -289,10 +289,9 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Steps -->
-<section id="steps" class="bg-white pb-12.5 pt-14 relative overflow-hidden">
-    <!-- Background gaming: gradient + dot-grid + slash stripes + PS symbols + halftone dots -->
-    <div aria-hidden="true" style="position:absolute; inset:0; z-index:0; pointer-events:none; background: linear-gradient(120deg, #0b1226 0%, #172554 48%, #2e1065 100%); opacity:0.08;"></div>
-    <div aria-hidden="true" style="position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0.18; background-image: radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1.6px); background-size:22px 22px;"></div>
+<section id="steps" class="gaming-section gaming-section--light bg-white pb-12.5 pt-14">
+    <div class="gaming-background" aria-hidden="true"></div>
+    <div class="gaming-grid" aria-hidden="true"></div>
     <svg aria-hidden="true" style="position:absolute; top:24px; right:32px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
         <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(0,0,0,0.12)" stroke-width="6" stroke-linecap="round"/>
     </svg>
@@ -396,13 +395,10 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Unit options (both cards stretch to the same height) -->
-<section id="units" class="relative overflow-hidden pb-8 pt-9.5"
-         style="padding-top: 80px; padding-bottom: 80px;">
-    <!-- Background crossfade layers: 5 popular game wallpapers, blended smoothly -->
-    <div id="unitsBgA" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:1; transition:opacity 2s ease-in-out;"></div>
-    <div id="unitsBgB" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:0; transition:opacity 2s ease-in-out;"></div>
-    <div class="absolute inset-0 opacity-[0.05] pointer-events-none"
-         style="background-image: radial-gradient(#fff 0.5px, transparent 0.5px); background-size: 24px 24px; z-index:1;"></div>
+<section id="units" class="relative overflow-hidden pb-8 pt-9.5">
+    <div id="unitsBgA" class="slideshow-layer is-active" aria-hidden="true"></div>
+    <div id="unitsBgB" class="slideshow-layer" aria-hidden="true"></div>
+    <div class="slideshow-overlay" aria-hidden="true"></div>
     <div class="wrap relative z-10">
         <h2 class="text-center font-display text-5xl font-bold max-md:text-4xl">
             Unit Options &amp; Prices
@@ -417,12 +413,7 @@ foreach(['PS3', 'PS4'] as $category) {
                 class="mt-1 grid grid-cols-[minmax(0,340px)] items-stretch justify-center gap-7 md:grid-cols-[repeat(2,340px)]"
         >
             <!-- PS3 card container with hover effect -->
-            <article
-                    class="group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm"
-                    style="box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: box-shadow 0.2s cubic-bezier(0.2,0.9,0.3,1.2);"
-                    onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1), 0 0 0 1px rgba(99,102,241,0.1)'"
-                    onmouseout="this.style.boxShadow='0 1px 2px rgba(0,0,0,0.05)'"
-            >
+            <article class="unit-card group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex justify-between text-[15px]">
                     <strong class="font-semibold text-black">PS3</strong
                     ><span data-stock="ps3" style="color: <?= $unitSummary['PS3']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS3']['stock_label']) ?></span>
@@ -513,11 +504,7 @@ foreach(['PS3', 'PS4'] as $category) {
             </article>
 
             <!-- PS4 card container with subtle highlight border -->
-            <article
-                    class="group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm"
-                    style="box-shadow: 0 1px 2px rgba(0,0,0,0.05); border-color: rgba(99,102,241,0.2); transition: box-shadow 0.2s cubic-bezier(0.2,0.9,0.3,1.2);"
-                    onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1), 0 0 0 1px rgba(99,102,241,0.15)'"
-                    onmouseout="this.style.boxShadow='0 1px 2px rgba(0,0,0,0.05)'"
+            <article class="unit-card unit-card--highlight group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm"
             >
                 <div class="flex justify-between text-[15px]">
                     <strong class="font-semibold text-black">PS4</strong
@@ -581,22 +568,20 @@ foreach(['PS3', 'PS4'] as $category) {
     </div>
 </section>
 
-<!-- CTA with curved transition and gradient integration -->
-<section class="bg-indigo-500 py-16 text-center text-white"
-         style="background: linear-gradient(90deg, #6366f1 0%, #9333ea 100%);">
+<!-- Call to action -->
+<section class="homepage-cta bg-indigo-500 py-16 text-center text-white">
     <div class="wrap">
-        <h2 class="mb-4.5 font-display text-5xl font-bold max-md:text-4xl">
+        <h2 class="mb-4.5 font-display text-5xl
+                   font-bold max-md:text-4xl">
             Ready to play? Book Now!
         </h2>
-        <a
-                href="/pages/order-form.php"
-                data-order
-                class="btn bg-white px-6.25 py-3.5 font-semibold text-indigo-500 rounded-full"
-                style="transition: background-color 0.3s cubic-bezier(0.2,0.9,0.3,1.2), color 0.3s cubic-bezier(0.2,0.9,0.3,1.2);"
-                onmouseover="this.style.backgroundColor='#4f46e5'; this.style.color='white';"
-                onmouseout="this.style.backgroundColor='white'; this.style.color='#6366f1';"
-        >Order Now</a
-        >
+        <a href="/pages/order-form.php"
+           data-order
+           class="homepage-cta-button btn bg-white
+                  px-6.25 py-3.5 font-semibold
+                  text-indigo-500 rounded-full">
+            Order Now
+        </a>
     </div>
 </section>
 
