@@ -164,7 +164,7 @@ $staffName = htmlspecialchars(
                 p-4 opacity-0 transition-all duration-200
                 data-open:visible data-open:opacity-100"
       >
-          <div class="order-detail-dialog translate-y-4 scale-95 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0group-data-open:scale-100">
+          <div class="order-detail-dialog translate-y-4 scale-95 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100">
 
               <!-- Modal Header -->
               <div class="order-detail-header">

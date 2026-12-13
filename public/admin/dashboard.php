@@ -657,16 +657,23 @@ $staffName = htmlspecialchars(
       </main>
     </div>
     <div
-      id="orderModal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="orderModalTitle"
-      aria-hidden="true"
-      class="order-detail-dialog translate-y-4 scale-95 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
-    >
-      <div
-        class="max-h-[92vh] w-full max-w-145 translate-y-4 scale-95 overflow-y-auto rounded-xl bg-white p-6 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
-      >
+        id="orderModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="orderModalTitle"
+        aria-hidden="true"
+        class="group invisible fixed inset-0 z-50
+            grid place-items-center bg-slate-950/60
+            p-4 opacity-0 transition-all duration-200
+            data-open:visible data-open:opacity-100">
+        <div
+            class="order-detail-dialog
+                translate-y-4 scale-95
+                transition-transform duration-300
+                ease-[cubic-bezier(.2,.9,.3,1.2)]
+                group-data-open:translate-y-0
+                group-data-open:scale-100">
+                
         <div class="order-detail-header">
           <h2
             id="orderModalTitle"
