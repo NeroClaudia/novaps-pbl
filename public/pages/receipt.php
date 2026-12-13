@@ -138,6 +138,26 @@ $statusNote = match ($status) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+
+    <!-- Pengaturan ukuran halaman khusus receipt.
+         Tidak memengaruhi halaman laporan admin. -->
+    <style>
+        @media print {
+            @page {
+                size: 80mm 180mm;
+                margin: 0;
+            }
+
+            html {
+                width: 80mm;
+                height: auto;
+                min-height: 0;
+                margin: 0;
+                padding: 0;
+            }
+        }
+    </style>
+
     <title>Receipt <?= receiptEscape($code) ?> - NovaPS</title>
 </head>
 <body class="receipt-page bg-slate-100 px-4 py-8
@@ -203,7 +223,7 @@ $statusNote = match ($status) {
     <strong>Rental Details</strong>
 
     <?php foreach ($booking['items'] as $item): ?>
-        <div class="my-3.5 text-[13px]">
+        <div class="receipt-item my-3.5 text-[13px]">
             <div class="receipt-row">
                 <strong>
                     <?= receiptEscape($item['device_name']) ?>
@@ -213,7 +233,7 @@ $statusNote = match ($status) {
                 </strong>
             </div>
 
-            <div class="mt-1.25 text-slate-500">
+            <div class="receipt-item-description mt-1.25 text-slate-500">
                 <?= (int) $item['duration_days'] ?> day(s)
                 ×
                 <?= receiptMoney((float) $item['price_per_day']) ?>
@@ -267,7 +287,7 @@ $statusNote = match ($status) {
     <div class="receipt-divider"></div>
 
     <!-- Total Payment -->
-    <div class="receipt-row text-lg font-bold">
+    <div class="receipt-row receipt-total text-lg font-bold">
 
         <span>TOTAL</span>
 
@@ -282,12 +302,12 @@ $statusNote = match ($status) {
     <div class="receipt-divider"></div>
 
     <!-- Status Badge & Note -->
-    <div class="rounded-lg bg-slate-50 p-3 text-center text-[13px]">
+    <div class="receipt-status rounded-lg bg-slate-50 p-3 text-center text-[13px]">
         <strong class="mb-1.25 block"><?= receiptEscape($statusLabel) ?></strong>
         <?= receiptEscape($statusNote) ?>
     </div>
 
-    <p class="my-3 text-center text-xs leading-[1.6] text-slate-500">
+    <p class="receipt-footer my-3 text-center text-xs leading-[1.6] text-slate-500">
         Thank you for choosing NovaPS!
         <br>
         Keep this receipt for your rental records.

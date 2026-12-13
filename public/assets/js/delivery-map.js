@@ -849,13 +849,20 @@
     /* =========================================
        Clear Delivery Pin
        ========================================= */
-
     clearButton.addEventListener("click", () => {
         cancelLocationRequest();
 
         cancelDeliveryRequests();
 
         resetDeliveryQuote();
+
+        addressInput.value = "";
+
+        addressInput.dispatchEvent(
+            new Event("input", {
+                bubbles: true
+            })
+        );
 
         addressHint.textContent =
             "Select a new location on the map " +
@@ -878,7 +885,7 @@
 
         notifyLocationChange();
     });
-    
+
 
 
     /* =========================================
