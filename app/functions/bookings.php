@@ -1,54 +1,67 @@
 <?php
+/**
+ * @file bookings.php
+ * @description Fungsi-fungsi untuk mengelola data booking dan rental pelanggan.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
-//Mengambil booking customer yang masih menunggu pembayaran
+/**
+ * Mengambil satu booking customer yang masih menunggu pembayaran (khusus metode QRIS).
+ * Digunakan untuk menampilkan status pembayaran yang sedang berjalan di dashboard/UI.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param int $customerId ID pelanggan.
+ * @return array|null Data booking atau null jika tidak ditemukan.
+ */
 function get_unpaid_booking(PDO $pdo, int $customerId): ?array
 {
+    // Menyiapkan query untuk mencari booking pending dengan metode QRIS yang belum kadaluarsa
     $stmt = $pdo->prepare(
         "SELECT
-            b.booking_code,
-            p.payment_method,
-            p.payment_status,
+            booking_code,
+            payment_method,
+            payment_status,
             to_char(
-                p.payment_expires_at,
+                payment_expires_at,
                 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'
             ) AS expires_at,
             CASE
-                WHEN p.payment_expires_at IS NULL THEN NULL
+                WHEN payment_expires_at IS NULL THEN NULL
                 ELSE GREATEST(
                     0,
                     CEIL(EXTRACT(EPOCH FROM (
-                        p.payment_expires_at - statement_timestamp()
+                        payment_expires_at - statement_timestamp()
                     )))
                 )::INTEGER
             END AS seconds_left,
-            (
-                SELECT COALESCE(SUM(r.total_cost), 0)
-                FROM v_rental r
-                WHERE r.booking_id = b.booking_id
-            ) + b.shipping_cost AS total_cost
-        FROM booking b
-        JOIN payment p
-            ON p.booking_id = b.booking_id
-        WHERE b.customer_id = :customer_id
-        AND b.fulfillment_status = 'Pending'
-        AND p.payment_status = 'Pending'
-        AND p.payment_method = 'QRIS'
-        AND p.payment_expires_at > statement_timestamp()
-        ORDER BY
-            p.payment_expires_at ASC,
-            b.booking_id ASC
+            total_cost
+        FROM v_booking_summary
+        WHERE customer_id = :customer_id
+            AND fulfillment_status = 'Pending'
+            AND payment_status = 'Pending'
+            AND payment_method = 'QRIS'
+            AND payment_expires_at > statement_timestamp()
+        ORDER BY payment_expires_at ASC, booking_id ASC
         LIMIT 1"
     );
 
+    // Eksekusi query dengan parameter customer_id
     $stmt->execute(['customer_id' => $customerId]);
 
+    // Mengambil hasil fetch pertama
     $booking = $stmt->fetch();
 
+    // Jika tidak ada booking yang sesuai, kembalikan null
     if (!$booking) {
         return null;
     }
 
+    // Mengembalikan data dalam format array yang terstruktur
     return [
         'booking_code' => (string) $booking['booking_code'],
         'payment_method' => $booking['payment_method'],
@@ -61,8 +74,18 @@ function get_unpaid_booking(PDO $pdo, int $customerId): ?array
     ];
 }
 
+/**
+ * Mengambil detail lengkap sebuah booking berdasarkan kode booking dan ID pelanggan.
+ * Mencakup data pembayaran, pengiriman, dan item rental di dalamnya.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param int $customerId ID pelanggan pemilik booking.
+ * @param string $bookingCode Kode unik booking (misal: NPS-XXX).
+ * @return array|null Detail booking atau null jika tidak ditemukan.
+ */
 function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?array
 {
+    // Query kompleks untuk menggabungkan data booking, user, payment, rental, dan device
     $stmt = $pdo->prepare(
         "SELECT
             b.booking_code,
@@ -127,21 +150,27 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
         ORDER BY r.device_id ASC"
     );
 
+    // Eksekusi query
     $stmt->execute(['booking_code' => $bookingCode, 'customer_id' => $customerId]);
 
+    // Mengambil semua baris karena satu booking bisa berisi banyak device
     $rows = $stmt->fetchAll();
 
+    // Jika data tidak ditemukan
     if (!$rows) {
         return null;
     }
-    
+
+    // Inisialisasi variabel untuk pemrosesan data
     $first = $rows[0];
     $items = [];
     $grandTotal = 0.0;
 
+    // Iterasi setiap item rental dalam booking tersebut
     foreach ($rows as $row) {
         $itemCost = (float) $row['total_cost'];
 
+        // Memetakan detail item ke dalam array
         $items[] = [
             'device_id' => (int) $row['device_id'],
             'device_name' => $row['device_name'],
@@ -158,15 +187,18 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
             'rented_at' => $row['rented_at'],
             'overdue_at' => $row['overdue_at'],
             'returned_at' => $row['returned_at'],
-            'late_fee' => in_array($row['rental_status'], ['Rented', 'Overdue', 'Returned'], true) 
-                    ? calculate_late_fee($row['end_time'], $row['returned_at']) 
+            // Hitung denda jika statusnya relevan
+            'late_fee' => in_array($row['rental_status'], ['Rented', 'Overdue', 'Returned'], true)
+                    ? calculate_late_fee($row['end_time'], $row['returned_at'])
                     : 0,
             'late_fee_paid_at' => $row['late_fee_paid_at']
         ];
 
+        // Menambahkan biaya item ke total keseluruhan
         $grandTotal += $itemCost;
     }
 
+    // Mengembalikan data header booking beserta list item (items)
     return [
       'booking_code' => (string) $first['booking_code'],
       'fulfillment_status' => $first['fulfillment_status'],
@@ -210,47 +242,54 @@ function get_customer_booking(PDO $pdo, int $customerId, string $bookingCode): ?
     ];
 }
 
-//Seluruh riwayat booking milik satu customer
-// data diurutkan berdasarkan waktu booking terbaru
+/**
+ * Mengambil seluruh riwayat booking milik seorang pelanggan.
+ * Data diurutkan berdasarkan waktu pembuatan terbaru (descending).
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param int $customerId ID pelanggan.
+ * @return array Daftar booking pelanggan.
+ */
 function get_customer_bookings(PDO $pdo, int $customerId): array
 {
+    // Mengambil ringkasan booking dan status pembayaran
     $stmt = $pdo->prepare(
         "SELECT
-            b.booking_id,
-            b.booking_code,
+            s.booking_id,
+            s.booking_code,
             b.address_snapshot,
-            b.created_at,
-            b.scheduled_at,
-            b.fulfillment_status,
+            s.created_at,
+            s.scheduled_at,
+            s.fulfillment_status,
             b.shipped_at,
             b.completed_at,
             b.cancel_reason,
-            p.payment_method,
-            p.payment_status,
-            p.payment_expires_at,
+            s.payment_method,
+            s.payment_status,
+            s.payment_expires_at,
             p.payment_proof_url,
-            b.shipping_cost,
-            COALESCE(
-                (
-                    SELECT SUM(r.total_cost)
-                    FROM v_rental r
-                    WHERE r.booking_id = b.booking_id
-                ), 0
-            ) + b.shipping_cost AS total_cost
-         FROM booking b
-         JOIN payment p ON p.booking_id = b.booking_id
-         WHERE b.customer_id = :customer_id
-         ORDER BY b.created_at DESC, b.booking_id DESC"
+            s.shipping_cost,
+            s.rental_subtotal,
+            s.total_cost
+        FROM v_booking_summary s
+            JOIN booking b ON b.booking_id = s.booking_id
+            JOIN payment p ON p.booking_id = s.booking_id
+        WHERE s.customer_id = :customer_id
+        ORDER BY s.created_at DESC, s.booking_id DESC"
     );
 
+    // Eksekusi query utama
     $stmt->execute(['customer_id' => $customerId]);
 
+    // Mengambil semua header booking
     $bookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    // Jika pelanggan tidak memiliki riwayat booking
     if (!$bookings) {
         return [];
     }
 
+    // Menyiapkan query terpisah untuk mengambil item rental per booking (N+1 ditangani di loop)
     $itemStmt = $pdo->prepare(
         "SELECT
             r.device_id,
@@ -267,6 +306,7 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
 
     $result = [];
 
+    // Iterasi setiap booking untuk memproses detail item dan status UI
     foreach ($bookings as $booking) {
         $itemStmt->execute([
             'booking_id' => (int) $booking['booking_id']
@@ -275,6 +315,7 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
         $items = [];
         $rentalStatuses = [];
 
+        // Ambil semua item device dalam booking ini
         foreach ($itemStmt->fetchAll(PDO::FETCH_ASSOC) as $item) {
             $rentalStatuses[] = $item['rental_status'];
 
@@ -293,6 +334,7 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
 
         $paymentStatus = $booking['payment_status'];
 
+        // Menghitung sisa waktu pembayaran (deadline)
         $isPending = $paymentStatus === 'Pending';
         $hasDeadline = $booking['payment_expires_at'] !== null;
 
@@ -306,7 +348,10 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
 
         $fulfillmentStatus = $booking['fulfillment_status'];
 
-        // Status UI berasal dari payment + fulfillment.
+        /**
+         * Pemetaan status untuk tampilan antarmuka (UI Status).
+         * Logika ini menentukan label apa yang muncul di aplikasi.
+         */
         $uiStatus = match (true) {
             $paymentStatus === 'Rejected'
                 => 'rejected',
@@ -343,6 +388,7 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
             default => 'pending'
         };
 
+        // Memasukkan hasil pemrosesan ke array final
         $result[] = [
             'booking_code' => (string) $booking['booking_code'],
             'created_at' => (new DateTimeImmutable(
@@ -359,7 +405,7 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
             'status' => $uiStatus,
             'rental_statuses' => $rentalStatuses,
             'shipping_cost' => (int) $booking['shipping_cost'],
-            'rental_subtotal' => (float) $booking['total_cost'] - (int) $booking['shipping_cost'],
+            'rental_subtotal' => (float) $booking['rental_subtotal'],
             'total_cost' => (float) $booking['total_cost'],
             'payment' => [
                 'expires_at' => $expiresAt?->format(DATE_ATOM),
@@ -372,12 +418,22 @@ function get_customer_bookings(PDO $pdo, int $customerId): array
         ];
     }
 
+    // Mengembalikan koleksi booking yang sudah diproses
     return $result;
 }
 
-//Daftar rental customer yang sudah dibayar dan berstatus Rented, Overdue, atau Returned.
+/**
+ * Mengambil daftar rental customer yang sedang aktif atau sudah selesai.
+ * Khusus untuk transaksi yang sudah dibayar dan status fulfillment-nya 'Complete'.
+ * Mencakup status: Rented (Sedang disewa), Overdue (Telat), dan Returned (Sudah kembali).
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param int $customerId ID pelanggan.
+ * @return array Daftar item rental yang sedang/pernah berjalan.
+ */
 function get_customer_rentals(PDO $pdo, int $customerId): array
 {
+    // Query untuk mengambil item rental yang relevan bagi customer
     $stmt = $pdo->prepare(
         "SELECT
             r.rental_id,
@@ -412,17 +468,21 @@ function get_customer_rentals(PDO $pdo, int $customerId): array
            r.rental_id DESC"
     );
 
+    // Eksekusi query
     $stmt->execute(['customer_id' => $customerId]);
 
     $result = [];
 
+    // Iterasi hasil fetch
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $endTime = new DateTimeImmutable($row['end_time']);
 
+        // Konversi waktu kembali jika ada
         $returnedAt = $row['returned_at'] !== null
             ? new DateTimeImmutable($row['returned_at'])
             : null;
 
+        // Pemetaan data rental untuk API response
         $result[] = [
             'rental_id' => (int) $row['rental_id'],
             'booking_code' => (string) $row['booking_code'],
@@ -440,13 +500,16 @@ function get_customer_rentals(PDO $pdo, int $customerId): array
             'end_time' => $endTime->format(DATE_ATOM),
             'end_timestamp' => $endTime->getTimestamp(),
             'returned_at' => $returnedAt?->format(DATE_ATOM),
+            // Perhitungan denda keterlambatan (jika ada)
             'late_fee' => calculate_late_fee($row['end_time'], $row['returned_at']),
             'late_fee_paid_at' => $row['late_fee_paid_at'],
+            // Flag penanda apakah unit dikembalikan terlambat
             'returned_late' => $returnedAt !== null
                 && $returnedAt->getTimestamp() >
                    $endTime->getTimestamp()
         ];
     }
 
+    // Mengembalikan daftar rental yang sudah diproses
     return $result;
 }

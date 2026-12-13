@@ -1,34 +1,56 @@
 <?php
+/**
+ * @file receipt.php
+ * @description Halaman struk/receipt (Order Receipt) untuk customer NovaPS PlayStation Rental.
+ *              Menampilkan detail pesanan: booking code, customer, items, biaya, status pembayaran.
+ *              Hanya accessible untuk: Cash (Pending/Paid) atau QRIS (AwaitingVerification/Paid).
+ *              Support print (window.print()) dengan CSS @media print styling.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
+// Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
 require_once __DIR__ . '/../../app/includes/bootstrap.php';
+// Load fungsi booking (get_customer_booking)
 require_once __DIR__ . '/../../app/functions/bookings.php';
 
+// Middleware: Memastikan user sudah login sebagai customer
 $auth = require_customer_page();
 
+// Header cache control: private + no-store agar receipt tidak di-cache
 header('Cache-Control: private, no-store');
+// Security header: prevent MIME type sniffing
 header('X-Content-Type-Options: nosniff');
 
+// Ambil booking code dari query parameter ?order=XXXXXXXX
 $code = $_GET['order'] ?? '';
 $code = is_string($code) ? strtoupper(trim($code)) : '';
 
+// Validasi format: 8 karakter alphanumeric uppercase
 if (!preg_match('/^[A-Z0-9]{8}$/', $code)) {
     http_response_code(400);
     exit('Invalid booking code.');
 }
 
 try {
+    // Ambil detail booking milik customer ini (authorization check di dalam fungsi)
     $booking = get_customer_booking(
         $pdo,
         (int) $auth['user_id'],
         $code
     );
 } catch (Throwable $e) {
+    // Catch semua error (PDOException, dll), log dan tampilkan generic error
     error_log('Receipt error: ' . $e->getMessage());
     http_response_code(500);
     exit('Unable to load receipt.');
 }
 
+// Booking tidak ditemukan / bukan milik user ini
 if ($booking === null) {
     http_response_code(404);
     exit('Receipt not found.');
@@ -37,8 +59,9 @@ if ($booking === null) {
 $method = $booking['payment_method'];
 $status = $booking['payment']['status'];
 
-// QRIS: struk setelah upload bukti berhasil.
-// Cash: struk langsung setelah booking dibuat.
+// Authorization logic untuk receipt access:
+// - Cash: status Pending atau Paid
+// - QRIS: status AwaitingVerification atau Paid (bukti sudah diupload)
 $allowed = (
     $method === 'Cash'
     && in_array($status, ['Pending', 'Paid'], true)
@@ -52,6 +75,12 @@ if (!$allowed) {
     exit('Receipt is not available for this order.');
 }
 
+/**
+ * Helper: Escape HTML untuk output aman (XSS prevention)
+ * Menggunakan ENT_SUBSTITUTE untuk handle invalid UTF-8 sequences
+ * @param mixed $value
+ * @return string
+ */
 function receiptEscape(mixed $value): string
 {
     return htmlspecialchars(
@@ -61,29 +90,39 @@ function receiptEscape(mixed $value): string
     );
 }
 
+/**
+ * Helper: Format uang (Rupiah) tanpa desimal
+ * @param float $value
+ * @return string
+ */
 function receiptMoney(float $value): string
 {
     return 'Rp' . number_format($value, 0, ',', '.');
 }
 
+// Format tanggal order (WIB timezone)
 $date = (new DateTimeImmutable($booking['created_at']))
     ->setTimezone(new DateTimeZone('Asia/Jakarta'))
     ->format('d M Y, H:i');
 
+// Cek apakah pre-order (scheduled delivery)
 $isPreOrder = $booking['scheduled_at'] !== null;
 
+// Format scheduled delivery untuk display
 $scheduledDelivery = $isPreOrder
     ? (new DateTimeImmutable($booking['scheduled_at']))
         ->setTimezone(new DateTimeZone('Asia/Jakarta'))
         ->format('d M Y, H:i') . ' WIB'
     : 'As soon as possible';
 
+// Label status pembayaran untuk display di receipt
 $statusLabel = match ($status) {
     'Paid' => 'PAID',
     'AwaitingVerification' => 'WAITING VERIFICATION',
     default => 'PENDING CASH PAYMENT'
 };
 
+// Catatan status untuk user
 $statusNote = match ($status) {
     'Paid' => 'Payment has been verified by NovaPS.',
     'AwaitingVerification' =>
@@ -116,6 +155,7 @@ $statusNote = match ($status) {
 
     <div class="receipt-divider"></div>
 
+    <!-- Order Info Rows -->
     <div class="receipt-row">
         <span>Booking Code</span>
         <strong><?= receiptEscape($code) ?></strong>
@@ -159,6 +199,7 @@ $statusNote = match ($status) {
 
     <div class="receipt-divider"></div>
 
+    <!-- Rental Details Items -->
     <strong>Rental Details</strong>
 
     <?php foreach ($booking['items'] as $item): ?>
@@ -182,6 +223,7 @@ $statusNote = match ($status) {
 
     <div class="receipt-divider"></div>
 
+    <!-- Cost Breakdown -->
     <div class="receipt-row">
         <span>Rental Subtotal</span>
 
@@ -202,6 +244,7 @@ $statusNote = match ($status) {
         </span>
     </div>
 
+    <!-- Estimated Distance (jika tersedia) -->
     <?php if ($booking['delivery_distance_meters'] !== null): ?>
 
         <div class="receipt-row text-slate-500">
@@ -223,6 +266,7 @@ $statusNote = match ($status) {
 
     <div class="receipt-divider"></div>
 
+    <!-- Total Payment -->
     <div class="receipt-row text-lg font-bold">
 
         <span>TOTAL</span>
@@ -237,6 +281,7 @@ $statusNote = match ($status) {
 
     <div class="receipt-divider"></div>
 
+    <!-- Status Badge & Note -->
     <div class="rounded-lg bg-slate-50 p-3 text-center text-[13px]">
         <strong class="mb-1.25 block"><?= receiptEscape($statusLabel) ?></strong>
         <?= receiptEscape($statusNote) ?>
@@ -249,6 +294,7 @@ $statusNote = match ($status) {
     </p>
 </main>
 
+<!-- Action Buttons (hidden saat print) -->
 <div class="mx-auto my-5 flex max-w-107.5 justify-center gap-3 print:hidden">
     <a class="receipt-action bg-white text-slate-700 hover:bg-slate-50"
         href="/pages/order-detail.php?order=<?= rawurlencode($code) ?>">

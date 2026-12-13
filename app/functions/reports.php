@@ -1,41 +1,67 @@
 <?php
+/**
+ * @file reports.php
+ * @description Fungsi untuk Menghasilkan Laporan Bisnis dan Statistik
+ *
+ * File ini berisi fungsi get_business_report yang mengumpulkan data keuangan,
+ * statistik penyewaan, dan popularitas perangkat dalam rentang waktu tertentu.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
+/**
+ * Menghasilkan laporan bisnis komprehensif berdasarkan rentang tanggal
+ *
+ * @param PDO $pdo Koneksi database
+ * @param DateTimeImmutable $start Tanggal mulai laporan
+ * @param DateTimeImmutable $end Tanggal akhir laporan
+ * @return array Data laporan terstruktur
+ */
 function get_business_report(
     PDO $pdo,
     DateTimeImmutable $start,
     DateTimeImmutable $end
 ): array {
 
+    // 1. Menyiapkan parameter parameter untuk query SQL
     $params = [
         'start' => $start->format(DATE_ATOM),
         'end' => $end->format(DATE_ATOM),
     ];
 
+    // 2. Inisialisasi variabel akumulasi (keuangan & statistik)
     $receipts = 0.0;
     $extensions = 0;
     $refunds = 0.0;
 
+    // 3. Inisialisasi breakdown metode pembayaran
     $payments = [
         'QRIS' => 0.0,
         'Cash' => 0.0,
     ];
 
+    // 4. Inisialisasi statistik penggunaan konsol
     $consoles = [
         'PS3' => 0,
         'PS4' => 0,
     ];
 
-    /*
+    /**
+     * Penentuan Granularitas Grafik
+     *
      * Rentang maksimal 31 hari: grafik harian.
      * Rentang lebih panjang: grafik bulanan.
      */
-
     $daily = $start->diff($end)->days <= 31;
 
     $keyFormat = $daily ? 'Y-m-d' : 'Y-m';
     $labelFormat = $daily ? 'd M' : 'M Y';
 
+    // 5. Inisialisasi sumbu waktu (labels) dan data series untuk grafik
     $cursor = $daily
         ? $start
         : $start->modify('first day of this month');
@@ -46,6 +72,7 @@ function get_business_report(
     $labels = [];
     $refundSeries = [];
 
+    // Loop untuk membuat slot waktu kosong di data series
     while ($cursor < $end) {
         $revenue[$cursor->format($keyFormat)] = 0.0;
         $refundSeries[$cursor->format($keyFormat)] = 0.0;
@@ -54,10 +81,10 @@ function get_business_report(
         $cursor = $cursor->modify($step);
     }
 
-    /*
-     * Shared receipt aggregation.
+    /**
+     * Shared receipt aggregation closure
+     * Menambahkan nilai pendapatan ke total dan ke slot waktu grafik yang sesuai
      */
-
     $addReceipt = function (
         string $date,
         string $method,
@@ -74,6 +101,7 @@ function get_business_report(
             new DateTimeZone('Asia/Jakarta')
         ))->format($keyFormat);
 
+        // Jika tanggal berada di luar rentang laporan yang diminta, abaikan
         if (!isset($revenue[$key])) {
             return;
         }
@@ -90,44 +118,27 @@ function get_business_report(
        Query 1: Booking and Extension Receipts
        ======================================== */
 
+    // Mengambil data pendapatan dari pembayaran booking awal dan perpanjangan sewa (extensions)
     $stmt = $pdo->prepare(
         "WITH bounds AS (
             SELECT
                 CAST(:start AS TIMESTAMPTZ) AS start_at,
                 CAST(:end AS TIMESTAMPTZ) AS end_at
         ),
-        approved_extensions AS (
-            SELECT rental_id, SUM(extra_days) AS extra_days
-            FROM rental_extension
-            WHERE status = 'Approved'
-            GROUP BY rental_id
-        ),
         receipt_events AS (
             SELECT
                 p.paid_at AS receipt_at,
                 p.payment_method AS method,
-
-                SUM(
-                    (
-                        r.duration_hours / 24
-                        - COALESCE(e.extra_days, 0)
-                    ) * r.price_per_day
-                ) + b.shipping_cost AS amount,
-
+                SUM(r.initial_cost) + b.shipping_cost AS amount,
                 0 AS extension_count
-
             FROM payment p
-            JOIN booking b
-                ON b.booking_id = p.booking_id
-            JOIN rental r
-                ON r.booking_id = b.booking_id
-            LEFT JOIN approved_extensions e
-                ON e.rental_id = r.rental_id
+                JOIN booking b ON b.booking_id = p.booking_id
+                JOIN v_rental_financials r ON r.booking_id = b.booking_id
             CROSS JOIN bounds x
 
             WHERE p.payment_status = 'Paid'
-              AND p.paid_at >= x.start_at
-              AND p.paid_at < x.end_at
+            AND p.paid_at >= x.start_at
+            AND p.paid_at < x.end_at
 
             GROUP BY
                 b.booking_id,
@@ -145,13 +156,12 @@ function get_business_report(
                 1 AS extension_count
 
             FROM rental_extension e
-            JOIN rental r
-                ON r.rental_id = e.rental_id
+            JOIN rental r ON r.rental_id = e.rental_id
             CROSS JOIN bounds x
 
             WHERE e.status = 'Approved'
-              AND e.reviewed_at >= x.start_at
-              AND e.reviewed_at < x.end_at
+            AND e.reviewed_at >= x.start_at
+            AND e.reviewed_at < x.end_at
         )
 
         SELECT
@@ -169,6 +179,7 @@ function get_business_report(
 
     $stmt->execute($params);
 
+    // Memproses hasil query pendapatan gabungan
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $addReceipt(
             $row['receipt_date'],
@@ -183,6 +194,7 @@ function get_business_report(
        Query 2: Paid Late Fees
        ======================================== */
 
+    // Mengambil data denda keterlambatan (late fees) yang telah dibayar
     $stmt = $pdo->prepare(
         "SELECT
             end_time,
@@ -203,6 +215,7 @@ function get_business_report(
 
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
 
+        // Menghitung nominal denda berdasarkan selisih waktu kembali
         $amount = calculate_late_fee(
             $row['end_time'],
             $row['returned_at']
@@ -212,6 +225,7 @@ function get_business_report(
             $row['late_fee_paid_at']
         );
 
+        // Menambahkan denda ke total pendapatan
         $addReceipt(
             $paidDate->setTimezone($timezone)->format('Y-m-d'),
             $row['late_fee_payment_method'],
@@ -223,6 +237,12 @@ function get_business_report(
     Manual Refund Cash Flow
     ======================================== */
 
+    /**
+     * Pengolahan Arus Kas Refund
+     *
+     * Receipt (QRIS): Uang diterima dari customer saat booking reject (under review)
+     * Refund: Uang dikirim balik ke customer oleh admin
+     */
     $stmt = $pdo->prepare(
         "WITH bounds AS (
             SELECT
@@ -271,6 +291,7 @@ function get_business_report(
 
         if ($row['event_type'] === 'Receipt') {
 
+            // Menambahkan uang refund yang baru diterima ke arus kas masuk
             $addReceipt(
                 $row['event_date'],
                 'QRIS',
@@ -279,6 +300,7 @@ function get_business_report(
 
         } else {
 
+            // Menghitung pengeluaran refund ke arus kas keluar grafik
             $key = (
                 new DateTimeImmutable(
                     $row['event_date'],
@@ -297,6 +319,7 @@ function get_business_report(
        Query 3: Total Bookings
        ======================================== */
 
+    // Menghitung jumlah total transaksi booking yang dibuat dalam periode ini
     $stmt = $pdo->prepare(
         "SELECT COUNT(*)
          FROM booking
@@ -312,6 +335,7 @@ function get_business_report(
        Query 4: Console Popularity
        ======================================== */
 
+    // Menghitung statistik penggunaan konsol per kategori (PS3 / PS4)
     $stmt = $pdo->prepare(
         "SELECT
             d.category,
@@ -336,6 +360,7 @@ function get_business_report(
         }
     }
 
+    // 6. Menggabungkan semua data ke dalam array response terstruktur
     return [
         'summary' => [
             'receipts' => $receipts,

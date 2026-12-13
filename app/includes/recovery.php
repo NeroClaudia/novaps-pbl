@@ -1,4 +1,13 @@
 <?php
+/**
+ * @file recovery.php
+ * @description Dokumentasi inline untuk file recovery.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
 function valid_recovery_pin(string $pin): bool

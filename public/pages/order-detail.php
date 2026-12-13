@@ -1,18 +1,36 @@
 <?php
+/**
+ * @file order-detail.php
+ * @description Halaman detail pesanan (Order Detail) untuk customer NovaPS PlayStation Rental.
+ *              Menampilkan timeline status pesanan, detail booking, item rental, biaya, refund info, dan action buttons.
+ *              Mendukung berbagai state: Pending, AwaitingVerification, Paid, Expired, Cancelled, Rejected, serta rental status (Booked, Rented, Overdue, Returned).
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
+// Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
 require_once __DIR__ . '/../../app/includes/bootstrap.php';
+// Load fungsi booking (get_customer_booking, expire_unpaid_bookings, mark_overdue)
 require_once __DIR__ . '/../../app/functions/bookings.php';
 
+// Middleware: Memastikan user sudah login sebagai customer
 $auth = require_customer_page();
 
+// Header cache control: private + no-store agar halaman detail order tidak di-cache
 header('Cache-Control: private, no-store');
 
+// Variabel untuk navbar/active state
 $currentPage = 'order-detail';
 $showOrderButton = true;
 
+// Ambil booking code dari query parameter ?order=XXXXXXXX
 $rawCode = $_GET['order'] ?? null;
 
+// Normalisasi: uppercase + trim, validasi format 8 karakter alphanumeric
 $bookingCode = is_string($rawCode)
     ? strtoupper(trim($rawCode))
     : '';
@@ -23,53 +41,66 @@ if (!preg_match('/^[A-Z0-9]{8}$/', $bookingCode)) {
 }
 
 try {
+    // Maintenance: Expire unpaid bookings & mark overdue rentals sebelum load data
     expire_unpaid_bookings($pdo);
     mark_overdue($pdo);
 
+    // Ambil detail booking milik customer ini (authorization check di dalam fungsi)
     $booking = get_customer_booking(
         $pdo,
         (int) $auth['user_id'],
         $bookingCode
     );
 
+    // Booking tidak ditemukan / bukan milik user ini
     if ($booking === null) {
         http_response_code(404);
         exit('Booking not found.');
     }
 
 } catch (Throwable $e) {
+    // Catch semua error (PDOException, dll), log dan tampilkan generic error
     error_log('Order Detail Error: ' . $e->getMessage());
 
     http_response_code(500);
     exit('Unable to load order details.');
 }
 
+// ============================================================
+// Derived State Calculations (komputasi state turunan untuk UI)
+// ============================================================
+
 $status = $booking['payment']['status'];
 
+// Array rental status dari semua item booking
 $rentalStatuses = array_column(
     $booking['items'],
     'rental_status'
 );
 
+// Flag: apakah ada unit yang overdue
 $hasOverdue = in_array(
     'Overdue',
     $rentalStatuses,
     true
 );
 
+// Flag: apakah ada unit yang sedang di-rent (Rented)
 $hasRented = in_array(
     'Rented',
     $rentalStatuses,
     true
 );
 
+// Flag: semua unit sudah returned (semua status Returned)
 $allReturned = count($rentalStatuses) > 0
     && count(array_unique($rentalStatuses)) === 1
     && $rentalStatuses[0] === 'Returned';
 
-// Order Timeline
+// Order Timeline Flags
 $isQris = $booking['payment_method'] === 'QRIS';
 
+// Terminal states: Expired, Cancelled, Rejected, atau fulfillment Cancelled
 $isTerminal = in_array($status, ['Expired', 'Cancelled', 'Rejected'], true) || $booking['fulfillment_status'] === 'Cancelled';
 
 $isPaid = $status === 'Paid';
@@ -83,22 +114,27 @@ $isConfirmed = $isPaid
 
 $isPreOrder = $booking['scheduled_at'] !== null;
 
+// Format scheduled delivery untuk display
 $scheduledDelivery = $isPreOrder
     ? (new DateTimeImmutable($booking['scheduled_at']))
         ->setTimezone(new DateTimeZone('Asia/Jakarta'))
         ->format('d M Y, H:i') . ' WIB'
     : 'As soon as possible';
 
+// Proof submitted: QRIS dan (proof uploaded ATAU status sudah AwaitingVerification/Paid/Rejected)
 $proofSubmitted = $isQris && ($booking['payment']['proof_uploaded'] || in_array($status, ['AwaitingVerification', 'Paid', 'Rejected'], true));
 
+// Butuh bantuan payment: terminal state DAN QRIS
 $needsPaymentAssistance =
     $isTerminal && $isQris;
 
+// Refund info dari payment data
 $refundStatus = $booking['payment']['refund_status'] ?? 'NotRequired';
 
 $refundAmount =
     $booking['payment']['refund_amount'] ?? null;
 
+// Label refund status untuk display
 $refundLabel = match ($refundStatus) {
     'UnderReview' => 'Under Review',
     'Pending' => 'Pending Refund',
@@ -106,6 +142,7 @@ $refundLabel = match ($refundStatus) {
     default => 'Not Required'
 };
 
+// Pesan refund untuk user
 $refundMessage = match ($refundStatus) {
     'UnderReview' =>
         'Our admin needs to confirm whether your payment was received. Please contact us if you have already transferred your payment.',
@@ -120,12 +157,14 @@ $refundMessage = match ($refundStatus) {
         'No refund is currently recorded as required. If you believe you have transferred a payment, please contact our admin.'
 };
 
+// Tone/warna badge refund
 $refundTone = match ($refundStatus) {
     'Refunded' => 'bg-green-100 text-green-800',
     'Pending', 'UnderReview' => 'bg-amber-100 text-amber-800',
     default => 'bg-slate-100 text-slate-600'
 };
 
+// Pesan support WhatsApp berdasarkan konteks
 $supportMessage = $needsPaymentAssistance
     ? 'Halo admin NovaPS, saya membutuhkan bantuan terkait pembayaran atau pengembalian dana untuk pesanan ' . $bookingCode . '.'
     : 'Halo admin NovaPS, saya membutuhkan bantuan terkait pesanan ' . $bookingCode . '.';
@@ -134,10 +173,12 @@ $orderSupportUrl = admin_whatsapp_url(
     $supportMessage
 );
 
+// Hitung jumlah unit returned
 $returnedCount = count(array_filter($rentalStatuses, static fn(string $value): bool => $value === 'Returned'));
 
 $totalItems = count($rentalStatuses);
 
+// Cari last returned_at (terakhir dikembalikan) jika all returned
 $lastReturnedAt = null;
 
 if ($allReturned) {
@@ -155,27 +196,31 @@ if ($allReturned) {
     }
 }
 
+// ============================================================
+// Build Timeline Steps
+// ============================================================
+
 $timeline = [];
 
+// Helper closure untuk add step ke timeline array
 $addStep = static function(string $title, string $description, string $state, ?string $time = null) use (&$timeline): void {
     $timeline[] = [
         'title' => $title,
         'description' => $description,
-        'state' => $state,
+        'state' => $state,  // 'done', 'active', 'pending', 'failed'
         'time' => $time
     ];
 };
 
-//Step 1: Order placed
-
+// Step 1: Order Placed (selalu done)
 $addStep('Order Placed', 'Your booking has been created', 'done', $booking['created_at']);
 
-//Step 2: Payment submission (QRIS Only)
+// Step 2: Payment Submitted (hanya QRIS, dan bukan terminal tanpa proof)
 if ($isQris && (!$isTerminal || $proofSubmitted)) {
     $addStep('Payment Submitted', $proofSubmitted ? 'Your payment proof has been received.' : 'Upload your QRIS payment proof.', $proofSubmitted ? 'done' : 'active');
 }
 
-//Terminal booking
+// Terminal booking states (Expired, Cancelled, Rejected)
 if ($isTerminal) {
     $terminalTitle = match ($status) {
         'Expired' => 'Payment Expired',
@@ -192,8 +237,8 @@ if ($isTerminal) {
     $addStep($terminalTitle, $terminalDescription, 'failed', $booking['cancelled_at']);
 
 } else {
-    //Payment Verification
-     $addStep(
+    // Non-terminal: Payment Verification
+    $addStep(
         'Payment Verified',
         $isPaid
             ? 'Your payment has been confirmed.'
@@ -297,6 +342,10 @@ if ($isTerminal) {
             : null
     );
 }
+
+// ============================================================
+// View State Configuration (badge, title, subtitle, dll per status)
+// ============================================================
 
 $view = match (true) {
     $status === 'Expired' => [
@@ -426,6 +475,11 @@ $view = match (true) {
     ]
 };
 
+/**
+ * Helper: Escape HTML untuk output aman (XSS prevention)
+ * @param string $value
+ * @return string
+ */
 function detail_escape(string $value): string
 {
     return htmlspecialchars(
@@ -435,11 +489,21 @@ function detail_escape(string $value): string
     );
 }
 
+/**
+ * Helper: Format uang (Rupiah) tanpa desimal
+ * @param float $amount
+ * @return string
+ */
 function detail_money(float $amount): string
 {
     return 'Rp' . number_format($amount, 0, ',', '.');
 }
 
+/**
+ * Helper: Format tanggal untuk timeline (WIB timezone)
+ * @param ?string $value
+ * @return string
+ */
 function detail_timeline_date(?string $value): string
 {
     if ($value === null) {
@@ -469,7 +533,7 @@ function detail_timeline_date(?string $value): string
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
-    
+
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
   </head>
   <body
@@ -480,8 +544,9 @@ function detail_timeline_date(?string $value): string
     <main class="mx-auto w-160 max-w-[calc(100%-2rem)] pt-6 pb-16">
 
       <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
-      
+
       <section class="rounded-lg border border-slate-200 bg-white p-6">
+        <!-- Status Badge SVG (circle dengan glyph cross/check/clock) -->
         <svg
           id="badge"
           viewBox="0 0 100 100"
@@ -529,6 +594,7 @@ function detail_timeline_date(?string $value): string
           </p>
         </div>
 
+        <!-- Order Timeline -->
         <section
             class="order-timeline"
             aria-labelledby="timeline-title"
@@ -634,6 +700,7 @@ function detail_timeline_date(?string $value): string
             </ol>
         </section>
 
+        <!-- Order Details Rows -->
         <div id="rows" class="mt-4 border-t border-slate-300 pt-1.5">
 
             <?php
@@ -669,6 +736,7 @@ function detail_timeline_date(?string $value): string
 
             <?php endforeach; ?>
 
+            <!-- Items Loop -->
             <?php foreach ($booking['items'] as $index => $item): ?>
 
                 <div class="my-1.5 border-t border-slate-300"></div>
@@ -691,6 +759,7 @@ function detail_timeline_date(?string $value): string
                 <?php
                 $rentalStatus = $item['rental_status'];
 
+                // Warna berdasarkan rental status
                 $rentalColor = match ($rentalStatus) {
                     'Rented' => '#16a34a',
                     'Overdue' => '#dc2626',
@@ -699,6 +768,7 @@ function detail_timeline_date(?string $value): string
                     default => '#d97706'
                 };
 
+                // Helper format rental date
                 $formatRentalDate = static function (
                     ?string $value
                 ): string {
@@ -797,27 +867,27 @@ function detail_timeline_date(?string $value): string
                     </div>
                 <?php endif; ?>
 
-            <?php if ($item['late_fee'] > 0): ?>
-                <div class="flex justify-between gap-4 py-1 text-sm">
-                    <span class="font-semibold text-red-600">
-                        Late Fee
-                    </span>
+                <?php if ($item['late_fee'] > 0): ?>
+                    <div class="flex justify-between gap-4 py-1 text-sm">
+                        <span class="font-semibold text-red-600">
+                            Late Fee
+                        </span>
 
-                    <span class="font-semibold text-red-600">
-                        <?= detail_money($item['late_fee']) ?>
-                    </span>
-                </div>
+                        <span class="font-semibold text-red-600">
+                            <?= detail_money($item['late_fee']) ?>
+                        </span>
+                    </div>
 
-                <div class="flex justify-between gap-4 py-1 text-sm">
-                    <span>Late Fee Status</span>
+                    <div class="flex justify-between gap-4 py-1 text-sm">
+                        <span>Late Fee Status</span>
 
-                    <span>
-                        <?= $item['late_fee_paid_at'] !== null
-                            ? 'Paid'
-                            : 'Unpaid' ?>
-                    </span>
-                </div>
-            <?php endif; ?>
+                        <span>
+                            <?= $item['late_fee_paid_at'] !== null
+                                ? 'Paid'
+                                : 'Unpaid' ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
 
             <?php endforeach; ?>
 
@@ -877,6 +947,7 @@ function detail_timeline_date(?string $value): string
           class="mx-auto mt-8 max-w-xs text-center text-slate-500"
         ><?= detail_escape($view['note']) ?></p>
 
+        <!-- Refund Information Section (hanya jika needsPaymentAssistance) -->
         <?php if ($needsPaymentAssistance): ?>
 
             <section class="mx-auto mt-5 max-w-lg space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-left">
@@ -974,6 +1045,7 @@ function detail_timeline_date(?string $value): string
 
         <?php endif; ?>
 
+        <!-- Action Buttons -->
         <div class="mt-4 flex flex-wrap justify-center gap-4 sm:gap-6">
 
             <?php if ($orderSupportUrl !== null): ?>
@@ -995,9 +1067,10 @@ function detail_timeline_date(?string $value): string
 
             <?php endif; ?>
 
-            <?php  
+            <?php
+                // Print Receipt button: Cash (Pending/Paid) atau QRIS (AwaitingVerification/Paid)
                 if (($booking['payment_method'] === 'Cash' && in_array($status, ['Pending', 'Paid'], true))
-                        || 
+                        ||
                     ($booking['payment_method'] === 'QRIS'
                 && in_array($status, ['AwaitingVerification', 'Paid'], true))
 
@@ -1007,7 +1080,7 @@ function detail_timeline_date(?string $value): string
                     Print Receipt
                 </a>
             <?php endif; ?>
-            
+
             <a href="/index.php"
             class="btn border-2 border-slate-400 bg-white px-6 py-2.5 text-base font-semibold text-slate-500">
                 Back to the home page

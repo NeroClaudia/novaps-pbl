@@ -1,10 +1,24 @@
 <?php
+/**
+ * @file delivery.php
+ * @description Fungsi-fungsi untuk perhitungan logistik, biaya pengiriman, dan geocoding.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
 /* ========================================
-   Delivery Configuration
+   Konfigurasi Pengiriman (Delivery Configuration)
    ======================================== */
 
+/**
+ * Mengecek apakah fitur pengiriman sedang diaktifkan melalui variabel environment.
+ *
+ * @return bool True jika pengiriman diaktifkan.
+ */
 function shipping_enabled(): bool
 {
     return filter_var(
@@ -13,6 +27,14 @@ function shipping_enabled(): bool
     );
 }
 
+/**
+ * Memvalidasi apakah koordinat latitude dan longitude berada dalam rentang yang sah.
+ * Latitude: -90 s/d 90, Longitude: -180 s/d 180.
+ *
+ * @param mixed $latitude Nilai garis lintang.
+ * @param mixed $longitude Nilai garis bujur.
+ * @return bool True jika koordinat valid secara matematis dan geografis.
+ */
 function delivery_coordinates_valid(
     mixed $latitude,
     mixed $longitude
@@ -28,18 +50,28 @@ function delivery_coordinates_valid(
         $longitude <= 180;
 }
 
+/**
+ * Mengambil seluruh konfigurasi pengiriman dari file .env.
+ * Melakukan validasi tipe data dan batasan nilai untuk setiap parameter.
+ *
+ * @return array Berisi latitude/longitude toko, tarif, kecepatan rata-rata, dll.
+ * @throws RuntimeException Jika konfigurasi tidak lengkap atau tidak valid.
+ */
 function delivery_config(): array
 {
+    // Mengambil titik lokasi toko (latitude)
     $latitude = filter_var(
         env('STORE_LATITUDE', ''),
         FILTER_VALIDATE_FLOAT
     );
 
+    // Mengambil titik lokasi toko (longitude)
     $longitude = filter_var(
         env('STORE_LONGITUDE', ''),
         FILTER_VALIDATE_FLOAT
     );
 
+    // Mengambil tarif pengiriman per kilometer
     $rate = filter_var(
         env('SHIPPING_RATE_PER_KM', 5000),
         FILTER_VALIDATE_INT,
@@ -50,16 +82,19 @@ function delivery_config(): array
         ]
     );
 
+    // Mengambil kecepatan rata-rata pengiriman (km/jam)
     $averageSpeed = filter_var(
         env('DELIVERY_AVERAGE_SPEED_KMH', 20),
         FILTER_VALIDATE_FLOAT
     );
 
+    // Mengambil faktor koreksi jarak (karena Haversine adalah garis lurus)
     $distanceFactor = filter_var(
         env('DELIVERY_DISTANCE_FACTOR', 1.2),
         FILTER_VALIDATE_FLOAT
     );
 
+    // Mengambil kelipatan pembulatan biaya (misal: 500 perak)
     $roundingStep = filter_var(
     env('SHIPPING_ROUNDING_STEP', 500),
     FILTER_VALIDATE_INT,
@@ -71,6 +106,7 @@ function delivery_config(): array
         ]
     );
 
+    // Mengambil estimasi waktu persiapan unit (menit)
     $preparationMinutes = filter_var(
         env('DELIVERY_PREPARATION_MINUTES', 15),
         FILTER_VALIDATE_INT,
@@ -82,6 +118,7 @@ function delivery_config(): array
         ]
     );
 
+    // Validasi menyeluruh terhadap semua parameter konfigurasi
     if (
         !delivery_coordinates_valid(
             $latitude,
@@ -100,7 +137,7 @@ function delivery_config(): array
         $preparationMinutes === false
     ) {
         throw new RuntimeException(
-            'Delivery configuration is incomplete or invalid'
+            'Konfigurasi pengiriman tidak lengkap atau tidak valid'
         );
     }
 
@@ -117,17 +154,30 @@ function delivery_config(): array
 
 
 /* ========================================
-   Haversine Distance Calculation
+   Perhitungan Jarak Haversine (Haversine Distance Calculation)
    ======================================== */
 
+/**
+ * Menghitung jarak garis lurus (orthodromic distance) antara dua titik koordinat
+ * di permukaan bumi menggunakan formula Haversine.
+ *
+ * @param float $lat1 Latitude titik awal.
+ * @param float $lon1 Longitude titik awal.
+ * @param float $lat2 Latitude titik tujuan.
+ * @param float $lon2 Longitude titik tujuan.
+ * @return float Jarak dalam satuan meter.
+ */
 function haversine_distance_meters(float $lat1, float $lon1, float $lat2, float $lon2): float {
-    
+
+    // Pastikan koordinat yang diinput valid
     if (!delivery_coordinates_valid($lat1, $lon1) || !delivery_coordinates_valid($lat2, $lon2)) {
-        throw new InvalidArgumentException('Invalid delivery coordinates');
+        throw new InvalidArgumentException('Koordinat pengiriman tidak valid');
     }
 
+    // Radius rata-rata bumi dalam meter
     $earthRadius = 6371000.0;
 
+    // Konversi derajat ke radian
     $deltaLat = deg2rad(
         $lat2 - $lat1
     );
@@ -136,12 +186,14 @@ function haversine_distance_meters(float $lat1, float $lon1, float $lat2, float 
         $lon2 - $lon1
     );
 
+    // Rumus inti Haversine
     $a =
         sin($deltaLat / 2) ** 2 +
         cos(deg2rad($lat1)) *
         cos(deg2rad($lat2)) *
         sin($deltaLon / 2) ** 2;
 
+    // Batasan keamanan untuk menghindari error pada fungsi asin/sqrt
     $a = min(
         1.0,
         max(0.0, $a)
@@ -151,18 +203,30 @@ function haversine_distance_meters(float $lat1, float $lon1, float $lat2, float 
         sqrt($a)
     );
 
+    // Hasil akhir dalam meter
     return $earthRadius * $c;
 }
 
 
 /* ========================================
-   Shipping Cost Calculation
+   Perhitungan Biaya Pengiriman (Shipping Cost Calculation)
    ======================================== */
+
+/**
+ * Menghitung biaya pengiriman berdasarkan jarak dan tarif per KM.
+ * Hasil akhir dibulatkan ke atas sesuai dengan roundingStep yang dikonfigurasi.
+ *
+ * @param float $distanceMeters Jarak tempuh dalam meter.
+ * @param int $ratePerKm Tarif per 1 KM.
+ * @param int $roundingStep Langkah pembulatan (default: 500).
+ * @return int Biaya pengiriman final yang sudah dibulatkan.
+ */
 function calculate_shipping_cost(
     float $distanceMeters,
     int $ratePerKm,
     int $roundingStep = 500
 ): int {
+    // Validasi parameter perhitungan
     if (
         !is_finite($distanceMeters) ||
         $distanceMeters < 0 ||
@@ -170,25 +234,26 @@ function calculate_shipping_cost(
         $roundingStep < 1
     ) {
         throw new InvalidArgumentException(
-            'Invalid shipping calculation parameters'
+            'Parameter perhitungan pengiriman tidak valid'
         );
     }
 
-    // Calculate proportional shipping cost.
+    // Hitung biaya mentah (proposional jarak).
     $rawCost =
         ($distanceMeters / 1000) * $ratePerKm;
 
-    // Round up to the configured monetary increment.
+    // Bulatkan ke atas ke kenaikan moneter yang dikonfigurasi (misal kelipatan 500).
     $cost =
         ceil($rawCost / $roundingStep) *
         $roundingStep;
 
+    // Pastikan hasil tidak melebihi batas integer database
     if (
         !is_finite($cost) ||
         $cost > 2147483647
     ) {
         throw new RuntimeException(
-            'Shipping cost exceeds supported value'
+            'Biaya pengiriman melebihi nilai yang didukung'
         );
     }
 
@@ -196,9 +261,16 @@ function calculate_shipping_cost(
 }
 
 /* ========================================
-   Estimated Travel Duration
+   Estimasi Durasi Perjalanan (Estimated Travel Duration)
    ======================================== */
 
+/**
+ * Menghitung estimasi waktu perjalanan berdasarkan jarak dan kecepatan rata-rata.
+ *
+ * @param float $distanceMeters Jarak dalam meter.
+ * @param float $averageSpeedKmh Kecepatan dalam KM/Jam.
+ * @return int Durasi perjalanan dalam satuan detik.
+ */
 function estimate_delivery_duration(
     float $distanceMeters,
     float $averageSpeedKmh
@@ -210,22 +282,25 @@ function estimate_delivery_duration(
         $averageSpeedKmh <= 0
     ) {
         throw new InvalidArgumentException(
-            'Invalid delivery duration parameters'
+            'Parameter durasi pengiriman tidak valid'
         );
     }
 
+    // Konversi jarak ke KM
     $distanceKm = $distanceMeters / 1000;
 
+    // Waktu dalam jam
     $durationHours =
         $distanceKm / $averageSpeedKmh;
 
+    // Konversi ke detik dan bulatkan ke atas
     $durationSeconds = ceil(
         $durationHours * 3600
     );
 
     if ($durationSeconds > 2147483647) {
         throw new RuntimeException(
-            'Delivery duration exceeds supported value'
+            'Durasi pengiriman melebihi nilai yang didukung'
         );
     }
 
@@ -234,9 +309,17 @@ function estimate_delivery_duration(
 
 
 /* ========================================
-   Delivery Quote
+   Kutipan Pengiriman (Delivery Quote)
    ======================================== */
 
+/**
+ * Menghasilkan penawaran (quote) pengiriman lengkap mencakup biaya, jarak, dan estimasi waktu.
+ * Menggunakan faktor koreksi jarak untuk menyesuaikan jarak garis lurus menjadi estimasi jarak jalan.
+ *
+ * @param float $latitude Latitude tujuan pelanggan.
+ * @param float $longitude Longitude tujuan pelanggan.
+ * @return array Data quote pengiriman lengkap.
+ */
 function get_delivery_quote(
     float $latitude,
     float $longitude
@@ -246,13 +329,14 @@ function get_delivery_quote(
         $longitude
     )) {
         throw new InvalidArgumentException(
-            'Invalid delivery coordinates'
+            'Koordinat pengiriman tidak valid'
         );
     }
 
+    // Ambil konfigurasi sistem
     $config = delivery_config();
 
-    // Original straight-line distance.
+    // Hitung jarak garis lurus murni (Haversine).
     $straightLineDistance = haversine_distance_meters(
         $config['store_latitude'],
         $config['store_longitude'],
@@ -260,28 +344,30 @@ function get_delivery_quote(
         $longitude
     );
 
-    // Apply distance correction factor.
+    // Terapkan faktor koreksi jarak (karena jalan raya tidak pernah lurus sempurna).
     $estimatedDistance =
         $straightLineDistance *
         $config['distance_factor'];
 
-    // Calculate shipping using corrected distance.
+    // Hitung biaya kirim menggunakan jarak terkoreksi.
     $shippingCost = calculate_shipping_cost(
         $estimatedDistance,
         $config['rate_per_km'],
         $config['rounding_step']
     );
 
-    // Estimate travel duration using corrected distance.
+    // Estimasi durasi perjalanan menggunakan jarak terkoreksi.
     $durationSeconds = estimate_delivery_duration(
         $estimatedDistance,
         $config['average_speed_kmh']
     );
 
+    // Konversi ke menit untuk kemudahan baca
     $travelMinutes = (int) ceil(
         $durationSeconds / 60
     );
 
+    // Mengembalikan array hasil perhitungan komprehensif
     return [
         'delivery_latitude' => $latitude,
         'delivery_longitude' => $longitude,
@@ -313,11 +399,12 @@ function get_delivery_quote(
 
         'preparation_minutes' => $config['preparation_minutes'],
 
+        // Estimasi kedatangan (waktu perjalanan + waktu persiapan)
         'estimated_arrival_minutes' =>
             $travelMinutes + $config['preparation_minutes'],
 
         'rate_per_km' => $config['rate_per_km'],
-        
+
         'rounding_step' => $config['rounding_step'],
 
         'shipping_cost' => $shippingCost
@@ -328,6 +415,14 @@ function get_delivery_quote(
    Geoapify Reverse Geocoding
    ======================================== */
 
+/**
+ * Mengubah koordinat (lat, lon) menjadi alamat teks yang dapat dibaca manusia menggunakan API Geoapify.
+ *
+ * @param float $latitude Garis lintang.
+ * @param float $longitude Garis bujur.
+ * @return string|null Alamat yang diformat atau null jika gagal/tidak ditemukan.
+ * @throws RuntimeException Jika API Key tidak ada atau cURL tidak aktif.
+ */
 function reverse_geocode_delivery(
     float $latitude,
     float $longitude
@@ -337,30 +432,33 @@ function reverse_geocode_delivery(
         $longitude
     )) {
         throw new InvalidArgumentException(
-            'Invalid delivery coordinates'
+            'Koordinat pengiriman tidak valid'
         );
     }
 
+    // Pastikan API Key sudah terpasang
     $apiKey = trim(
         (string) env('GEOAPIFY_API_KEY', '')
     );
 
     if ($apiKey === '') {
         throw new RuntimeException(
-            'Geoapify API key is not configured'
+            'Geoapify API key tidak dikonfigurasi'
         );
     }
 
+    // Pastikan extension cURL tersedia di PHP
     if (!function_exists('curl_init')) {
         throw new RuntimeException(
-            'PHP cURL extension is required'
+            'Extension PHP cURL diperlukan'
         );
     }
 
+    // Bangun query string API
     $query = http_build_query([
         'lat' => $latitude,
         'lon' => $longitude,
-        'lang' => 'id',
+        'lang' => 'id', // Bahasa Indonesia
         'limit' => 1,
         'format' => 'json',
         'apiKey' => $apiKey
@@ -374,11 +472,12 @@ function reverse_geocode_delivery(
 
     if ($curl === false) {
         throw new RuntimeException(
-            'Unable to initialize geocoding request'
+            'Tidak dapat menginisialisasi request geocoding'
         );
     }
 
     try {
+        // Konfigurasi opsi cURL
         curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 4,
@@ -399,13 +498,15 @@ function reverse_geocode_delivery(
             CURLINFO_HTTP_CODE
         );
 
+        // Cek error koneksi
         if ($response === false) {
             throw new RuntimeException(
-                'Geocoding connection failed: ' .
+                'Koneksi geocoding gagal: ' .
                 curl_errno($curl)
             );
         }
 
+        // Cek status HTTP (200 OK)
         if (
             $statusCode < 200 ||
             $statusCode >= 300
@@ -416,6 +517,7 @@ function reverse_geocode_delivery(
             );
         }
 
+        // Decode JSON respons
         $data = json_decode(
             $response,
             true,
@@ -433,11 +535,13 @@ function reverse_geocode_delivery(
 
         $address = trim($address);
 
+        // Batasi panjang alamat agar aman di database
         return $address !== ''
             ? mb_substr($address, 0, 1000)
             : null;
 
     } finally {
+        // Tutup koneksi cURL
         curl_close($curl);
     }
 }

@@ -1,4 +1,13 @@
 <?php
+/**
+ * @file storage.php
+ * @description Dokumentasi inline untuk file storage.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 /**
  * Supabase Storage helper untuk NovaPS.

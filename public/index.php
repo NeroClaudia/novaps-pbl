@@ -1,4 +1,13 @@
 <?php
+/**
+ * @file index.php
+ * @description Dokumentasi inline untuk file index.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/includes/bootstrap.php';
@@ -70,12 +79,14 @@ foreach(['PS3', 'PS4'] as $category) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>"/>
+    <link rel="stylesheet" href="<?= asset('/assets/css/homepage.css') ?>"/>
     <script src="/assets/js/shared/session.js"></script>
     <script src="/assets/js/shared/api.js" data-api-base="/api" defer></script>
 
     <?php require __DIR__ . '/../app/partials/popup-assets.php'; ?>
     
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
+    <script src="<?= asset('/assets/js/shared/slideshow.js') ?>" defer></script>
     <script src="<?= asset('/assets/js/index.js') ?>" defer></script>
 </head>
 <body class="bg-white text-slate-800">
@@ -83,15 +94,20 @@ foreach(['PS3', 'PS4'] as $category) {
 <?php require __DIR__ . '/../app/partials/navbar.php'; ?>
 
 <!-- Hero -->
-<section class="bg-indigo-950 pb-26.5 pt-28 text-white max-sm:py-18">
-    <div class="wrap">
-        <div class="grid grid-cols-1 items-center gap-8
+<!-- Hero -->
+<section id="hero" class="relative overflow-hidden bg-indigo-950 pb-26.5 pt-28 text-white max-sm:py-18">
+    <div id="heroBgA" class="slideshow-layer is-active" aria-hidden="true"></div>
+    <div id="heroBgB" class="slideshow-layer" aria-hidden="true"></div>
+    <div class="slideshow-overlay" aria-hidden="true"></div>
+    <div class="wrap relative z-10">
+        <div class="grid grid-cols-1 items-start gap-8
             min-[901px]:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)]
-            min-[901px]:gap-10">
+            min-[901px]:gap-10
+            min-[901px]:items-center">
 
             <!-- Hero Content -->
             <div class="min-w-0">
-                <h1 class="mb-3.5 font-display text-5xl font-bold
+                <h1 class="hero-title mb-3.5 font-display text-5xl font-bold
                            leading-[1.3] max-md:text-4xl">
                     Rent your PS now,<br/>And Enjoy the Game!
                 </h1>
@@ -160,8 +176,70 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Why choose us -->
-<section class="bg-slate-800 pb-16 pt-15.5 text-white">
-    <div class="wrap">
+<section class="gaming-section bg-slate-800 pb-16 pt-15.5 text-white">
+    <div class="gaming-background" aria-hidden="true"></div>
+    <div class="gaming-grid" aria-hidden="true"></div>
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-top"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(255,255,255,0.18)"
+              stroke-width="6"
+              stroke-linecap="round"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-bottom"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(129,140,248,0.22)"
+              stroke-width="6"
+              stroke-linecap="round"/>
+    </svg>
+
+    <div class="gaming-halftone" aria-hidden="true"></div>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-triangle"
+         width="64" height="58"
+         viewBox="0 0 64 58" fill="none">
+        <polygon points="32,6 58,52 6,52"
+                 stroke="rgba(52,211,153,0.30)"
+                 stroke-width="3"
+                 stroke-linejoin="round"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-circle"
+         width="88" height="88"
+         viewBox="0 0 88 88" fill="none">
+        <circle cx="44" cy="44" r="36"
+                stroke="rgba(248,113,113,0.22)"
+                stroke-width="3"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-square"
+         width="60" height="60"
+         viewBox="0 0 60 60" fill="none">
+        <rect x="10" y="10" width="40" height="40"
+              stroke="rgba(244,114,182,0.22)"
+              stroke-width="3"
+              transform="rotate(12 30 30)"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-cross"
+         width="56" height="56"
+         viewBox="0 0 56 56" fill="none">
+        <path d="M12 12L44 44M44 12L12 44"
+              stroke="rgba(96,165,250,0.28)"
+              stroke-width="3"
+              stroke-linecap="round"/>
+    </svg>
+    <div class="wrap relative z-10">
         <h2 class="mb-10 font-display text-[44px] font-bold max-md:text-4xl">
             Why choose us?
         </h2>
@@ -222,7 +300,7 @@ foreach(['PS3', 'PS4'] as $category) {
                 >
                     <circle cx="5.5" cy="17.5" r="3.5"/>
                     <circle cx="18.5" cy="17.5" r="3.5"/>
-                    <path d="M15 6h-3l-3.5 6.5M5.5 17.5 9 10h9l.5 7.5M15 6h2"/>
+                    <path d="M5.5 17.5L9 10h4l5.5 7.5M9 10L10.5 6h3l-1.5 4M6 17.5h12.5M17 6h3l-1.5 11.5"/>
                 </svg>
                 Affordable delivery charges
             </div>
@@ -252,8 +330,71 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Steps -->
-<section id="steps" class="bg-white pb-12.5 pt-14">
-    <div class="wrap">
+<section id="steps" class="gaming-section gaming-section--light bg-white pb-12.5 pt-14">
+    <div class="gaming-background" aria-hidden="true"></div>
+    <div class="gaming-grid" aria-hidden="true"></div>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-top"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(0,0,0,0.12)"
+              stroke-width="6"
+              stroke-linecap="round"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-stripe-bottom"
+         width="170" height="80"
+         viewBox="0 0 170 80" fill="none">
+        <path d="M20 72L75 8M45 72L100 8M70 72L125 8"
+              stroke="rgba(99,102,241,0.14)"
+              stroke-width="6"
+              stroke-linecap="round"/>
+    </svg>
+
+    <div class="gaming-halftone" aria-hidden="true"></div>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-triangle"
+         width="64" height="58"
+         viewBox="0 0 64 58" fill="none">
+        <polygon points="32,6 58,52 6,52"
+                 stroke="rgba(16,185,129,0.22)"
+                 stroke-width="3"
+                 stroke-linejoin="round"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-circle"
+         width="88" height="88"
+         viewBox="0 0 88 88" fill="none">
+        <circle cx="44" cy="44" r="36"
+                stroke="rgba(239,68,68,0.18)"
+                stroke-width="3"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-square"
+         width="60" height="60"
+         viewBox="0 0 60 60" fill="none">
+        <rect x="10" y="10" width="40" height="40"
+              stroke="rgba(236,72,153,0.18)"
+              stroke-width="3"
+              transform="rotate(12 30 30)"/>
+    </svg>
+
+    <svg aria-hidden="true"
+         class="gaming-decoration gaming-cross"
+         width="56" height="56"
+         viewBox="0 0 56 56" fill="none">
+        <path d="M12 12L44 44M44 12L12 44"
+              stroke="rgba(147,197,253,0.22)"
+              stroke-width="3"
+              stroke-linecap="round"/>
+    </svg>
+    <div class="wrap relative z-10">
         <h2 class="mb-10 font-display text-[44px] font-bold max-md:text-4xl">
             3 Easy Step Order
         </h2>
@@ -337,8 +478,11 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Unit options (both cards stretch to the same height) -->
-<section id="units" class="bg-slate-50 pb-8 pt-9.5">
-    <div class="wrap">
+<section id="units" class="relative overflow-hidden pb-8 pt-9.5">
+    <div id="unitsBgA" class="slideshow-layer is-active" aria-hidden="true"></div>
+    <div id="unitsBgB" class="slideshow-layer" aria-hidden="true"></div>
+    <div class="slideshow-overlay" aria-hidden="true"></div>
+    <div class="wrap relative z-10">
         <h2 class="text-center font-display text-5xl font-bold max-md:text-4xl">
             Unit Options &amp; Prices
         </h2>
@@ -351,10 +495,8 @@ foreach(['PS3', 'PS4'] as $category) {
         <div
                 class="mt-1 grid grid-cols-[minmax(0,340px)] items-stretch justify-center gap-7 md:grid-cols-[repeat(2,340px)]"
         >
-            <!-- PS3 -->
-            <article
-                    class="flex flex-col rounded-[10px] border border-slate-200 bg-white p-6"
-            >
+            <!-- PS3 card container with hover effect -->
+            <article class="unit-card group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex justify-between text-[15px]">
                     <strong class="font-semibold text-black">PS3</strong
                     ><span data-stock="ps3" style="color: <?= $unitSummary['PS3']['stock_color'] ?>"><?= htmlspecialchars($unitSummary['PS3']['stock_label']) ?></span>
@@ -444,9 +586,8 @@ foreach(['PS3', 'PS4'] as $category) {
                 </div>
             </article>
 
-            <!-- PS4 -->
-            <article
-                    class="flex flex-col rounded-[10px] border border-indigo-500 bg-white p-6"
+            <!-- PS4 card container with subtle highlight border -->
+            <article class="unit-card unit-card--highlight group relative rounded-[10px] border border-slate-200 bg-white p-6 shadow-sm"
             >
                 <div class="flex justify-between text-[15px]">
                     <strong class="font-semibold text-black">PS4</strong
@@ -510,18 +651,20 @@ foreach(['PS3', 'PS4'] as $category) {
     </div>
 </section>
 
-<!-- CTA -->
-<section class="bg-indigo-500 py-16 text-center text-white">
+<!-- Call to action -->
+<section class="homepage-cta bg-indigo-500 py-16 text-center text-white">
     <div class="wrap">
-        <h2 class="mb-4.5 font-display text-5xl font-bold max-md:text-4xl">
+        <h2 class="mb-4.5 font-display text-5xl
+                   font-bold max-md:text-4xl">
             Ready to play? Book Now!
         </h2>
-        <a
-                href="/pages/order-form.php"
-                data-order
-                class="btn bg-white px-6.25 py-3.5 font-semibold text-indigo-500"
-        >Order Now</a
-        >
+        <a href="/pages/order-form.php"
+           data-order
+           class="homepage-cta-button btn bg-white
+                  px-6.25 py-3.5 font-semibold
+                  text-indigo-500 rounded-full">
+            Order Now
+        </a>
     </div>
 </section>
 

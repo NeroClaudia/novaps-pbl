@@ -1,18 +1,37 @@
 <?php
+/**
+ * @file payment.php
+ * @description Halaman pembayaran (Payment Confirmation) untuk customer NovaPS PlayStation Rental.
+ *              Menampilkan QRIS code untuk pembayaran, countdown timer, upload bukti pembayaran,
+ *              order summary, dan action buttons (Cancel Order, Send Payment).
+ *              Hanya accessible jika booking status = 'Pending' dan payment_method = 'QRIS'.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
+// Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
 require_once __DIR__ . '/../../app/includes/bootstrap.php';
+// Load fungsi booking (get_customer_booking, expire_unpaid_bookings)
 require_once __DIR__ . '/../../app/functions/bookings.php';
 
+// Middleware: Memastikan user sudah login sebagai customer
 $auth = require_customer_page();
 
+// Header cache control: private + no-store agar halaman payment tidak di-cache
 header('Cache-Control: private, no-store');
 
+// Variabel untuk navbar/active state
 $currentPage = 'payment';
 $showOrderButton = false;
 
+// Ambil booking code dari query parameter ?order=XXXXXXXX
 $rawCode = $_GET['order'] ?? null;
 
+// Normalisasi: uppercase + trim, validasi format 8 karakter alphanumeric
 $bookingCode = is_string($rawCode)
     ? strtoupper(trim($rawCode))
     : '';
@@ -23,42 +42,62 @@ if (!preg_match('/^[A-Z0-9]{8}$/', $bookingCode)) {
 }
 
 try {
+    // Maintenance: Expire unpaid bookings sebelum load data
     expire_unpaid_bookings($pdo);
 
+    // Ambil detail booking milik customer ini (authorization check di dalam fungsi)
     $booking = get_customer_booking(
         $pdo,
         (int) $auth['user_id'],
         $bookingCode
     );
 
+    // Booking tidak ditemukan / bukan milik user ini
     if ($booking === null) {
         http_response_code(404);
         exit('Booking not found.');
     }
 
 } catch (Throwable $e) {
+    // Catch semua error (PDOException, dll), log dan tampilkan generic error
     error_log('Payment Page Error: ' . $e->getMessage());
 
     http_response_code(500);
     exit('Unable to load payment information.');
 }
 
+// Guard: Hanya allow akses jika payment status = 'Pending'
+// Jika sudah non-Pending, redirect ke order-detail
 if ($booking['payment']['status'] !== 'Pending') {
     header('Location: /pages/order-detail.php?order=' . rawurldecode($bookingCode));
     exit;
 }
 
+// Cek apakah booking ini payable (bisa dibayar):
+// - Status Pending
+// - Payment method QRIS
+// - Masih punya seconds_left > 0 (belum expired)
 $isPayable =
     $booking['payment']['status'] === 'Pending'
     && $booking['payment_method'] === 'QRIS'
     && $booking['payment']['seconds_left'] !== null
     && $booking['payment']['seconds_left'] > 0;
 
+/**
+ * Helper: Escape HTML untuk output aman (XSS prevention)
+ * @param string $value
+ * @return string
+ */
 function payment_escape(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Helper: Format uang (Rupiah) tanpa desimal
+ * @param float $amount
+ * @return string
+ */
 function payment_money(float $amount): string
 {
     return 'Rp' . number_format($amount, 0, ',', '.');
@@ -80,7 +119,7 @@ function payment_money(float $amount): string
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
-    
+
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
     <script src="<?= asset('/assets/js/payment.js') ?>" defer></script>
   </head>
@@ -93,7 +132,7 @@ function payment_money(float $amount): string
     <main class="mx-auto w-4xl max-w-[calc(100%-2rem)] pt-5 pb-16">
 
       <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
-      
+
       <h1
         class="my-6 text-center font-display text-[32px] font-bold text-black"
       >
@@ -101,19 +140,21 @@ function payment_money(float $amount): string
       </h1>
 
       <div class="grid items-start gap-6 md:grid-cols-[412px_1fr]">
+        <!-- Left Panel: QRIS & Payment Proof Upload -->
         <section
           class="rounded-lg border border-slate-200 bg-white p-6 text-center"
         >
           <h2 class="font-display text-base font-bold text-black">Scan Qris</h2>
+          <!-- Countdown timer (diupdate via JS) -->
           <p
             id="countdown"
             aria-live="off"
             class="mt-5 font-display text-5xl font-bold text-black transition-colors duration-300"
           >
-            <?php 
+            <?php
                 $seconds = $booking['payment']['seconds_left'] ?? 0;
-                echo $booking['payment']['expires_at'] === null 
-                    ? '--;--' 
+                echo $booking['payment']['expires_at'] === null
+                    ? '--;--'
                     : sprintf('%02d:%02d', intdiv($seconds, 60), $seconds % 60);
             ?>
           </p>
@@ -124,6 +165,7 @@ function payment_money(float $amount): string
             Please pay before time runs out
           </p>
 
+          <!-- QRIS Image & Amount (hanya tampil jika payable) -->
           <?php if ($isPayable): ?>
           <img
             src="/assets/img/qris.png"
@@ -142,6 +184,7 @@ function payment_money(float $amount): string
           </p>
           <?php endif; ?>
 
+          <!-- Proof of Payment Upload Field -->
           <div data-field class="group/field mt-5 text-left">
             <label for="proof" class="mb-0.5 block text-base"
               >Proof of Payment</label
@@ -191,6 +234,7 @@ function payment_money(float $amount): string
           </div>
         </section>
 
+        <!-- Right Panel: Order Summary -->
         <section class="rounded-lg border border-slate-200 bg-white p-6">
           <h2 class="font-display text-base font-bold text-black mb-3">
             Order Summary
@@ -218,6 +262,7 @@ function payment_money(float $amount): string
                     </span>
                 </div>
 
+                <!-- Items Loop -->
                 <?php foreach ($booking['items'] as $index => $item): ?>
 
                     <div class="my-1.5 border-t border-slate-300"></div>
@@ -277,6 +322,8 @@ function payment_money(float $amount): string
 
         </section>
       </div>
+
+      <!-- Action Buttons: Cancel Order & Send Payment -->
       <div class="mt-6 flex items-center justify-between">
         <button
           type="button"
@@ -296,7 +343,7 @@ function payment_money(float $amount): string
       </div>
     </main>
 
-    <!-- Cancel reason pop-up -->
+    <!-- Cancel Reason Modal (Popup) -->
     <div
       id="cancelModal"
       role="dialog"
@@ -370,6 +417,8 @@ function payment_money(float $amount): string
         </div>
       </div>
     </div>
+
+    <!-- Initial Payment Data untuk JavaScript (JSON) -->
     <script type="application/json" id="initial-payment-data">
         <?= json_encode(
             [
@@ -386,4 +435,3 @@ function payment_money(float $amount): string
     </script>
   </body>
 </html>
-

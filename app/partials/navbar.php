@@ -1,4 +1,13 @@
-<?php 
+<?php
+/**
+ * @file navbar.php
+ * @description Dokumentasi inline untuk file navbar.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+ 
         $currentPage = $currentPage ?? 'home';
         $showOrderButton = $showOrderButton ?? true;
         $isCustomerLoggedIn = ($_SESSION['auth']['role'] ?? null) === 'customer'  && (int) ($_SESSION['auth']['user_id'] ?? 0) > 0;

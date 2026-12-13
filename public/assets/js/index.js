@@ -11,6 +11,58 @@
  */
 
 (() => {
+  function initializeBackgrounds() {
+    const configurations = [
+        {
+            layerA: document.getElementById("heroBgA"),
+            layerB: document.getElementById("heroBgB"),
+
+            images: [
+                "/assets/img/hero-bg.jpg",
+                "/assets/img/hero-slide-1.jpg",
+                "/assets/img/hero-slide-2.jpg",
+                "/assets/img/hero-slide-4.jpg",
+                "/assets/img/hero-slide-5.jpg"
+            ],
+
+            gradient:
+                "linear-gradient(to right, " +
+                "rgba(30, 27, 75, 0.95) 0%, " +
+                "rgba(30, 27, 75, 0.8) 50%, " +
+                "rgba(30, 27, 75, 0.4) 100%)",
+
+            interval: 5000
+        },
+
+        {
+            layerA: document.getElementById("unitsBgA"),
+            layerB: document.getElementById("unitsBgB"),
+
+            images: [
+                "/assets/img/unit-pes.jpg",
+                "/assets/img/unit-gta5.jpg",
+                "/assets/img/unit-naruto.jpg",
+                "/assets/img/unit-re4.jpg",
+                "/assets/img/unit-tekken7.jpg"
+            ],
+
+            gradient:
+                "linear-gradient(to right, " +
+                "rgba(248, 250, 252, 0.95) 0%, " +
+                "rgba(248, 250, 252, 0.8) 50%, " +
+                "rgba(248, 250, 252, 0.55) 100%)",
+
+            interval: 5000
+        }
+    ];
+
+    configurations.forEach(config => {
+        NovaPS.slideshow.create(config);
+    });
+}
+
+initializeBackgrounds();
+
   function createModal(element, focusSelector = "a") {
     let lastFocus = null;
 

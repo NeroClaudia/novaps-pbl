@@ -1,25 +1,51 @@
 <?php
+/**
+ * @file time-remaining.php
+ * @description Halaman Time Remaining Status untuk customer NovaPS PlayStation Rental.
+ *              Menampilkan daftar rental aktif dengan countdown timer, progress bar,
+ *              late fee info, extension request functionality, dan extension history.
+ *              Mendukung 5 tab filter: All, 4 Hours, 1 Hour, Overdue, Returned.
+ *              Menggunakan server-side rendering + client-side JS untuk real-time countdown.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
+// Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
 require_once __DIR__ . '/../../app/includes/bootstrap.php';
+// Load fungsi booking (get_customer_rentals, expire_unpaid_bookings, mark_overdue, get_customer_bookings)
 require_once __DIR__ . '/../../app/functions/bookings.php';
 
+// Middleware: Memastikan user sudah login sebagai customer
 $auth = require_customer_page();
 
+// Header cache control: private + no-store agar halaman time-remaining tidak di-cache
 header('Cache-Control: private, no-store');
 
+// Variabel untuk navbar/active state
 $currentPage = 'time-remaining';
 $showOrderButton = true;
 
 try {
+    // Maintenance: Expire unpaid bookings & mark overdue rentals sebelum load data
     expire_unpaid_bookings($pdo);
     mark_overdue($pdo);
 
+    // Ambil rental aktif milik customer ini (authorization check di dalam fungsi)
     $rentals = get_customer_rentals(
         $pdo,
         (int) $auth['user_id']
     );
 
+    // ============================================================
+    // Expire pending extension payments (older than 5 minutes)
+    // ============================================================
+    // Query: Update rental_extension set status='Expired'
+    // Join rental -> booking untuk filter customer_id
+    // Hanya untuk extension dengan status 'PendingPayment' dan created_at > 5 menit lalu
     $expireExtensions = $pdo->prepare(
         "UPDATE rental_extension e
         SET status = 'Expired'
@@ -37,7 +63,11 @@ try {
         'customer_id' => (int) $auth['user_id']
     ]);
 
-    // Ambil seluruh riwayat, termasuk pengajuan lama.
+    // ============================================================
+    // Fetch extension history (all extensions untuk customer ini)
+    // ============================================================
+    // Query: Select extension data dengan join rental -> booking
+    // Filter by customer_id, order by created_at DESC (terbaru dulu)
     $extensionStmt = $pdo->prepare(
         "SELECT
             e.extension_id,
@@ -66,28 +96,33 @@ try {
     foreach ($extensionStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $rentalId = (int) $row['rental_id'];
 
-        // Normalisasi nilai boolean dari PostgreSQL.
+        // Normalisasi nilai boolean dari PostgreSQL (bisa 't', '1', true, dll)
         $row['has_proof'] = in_array(
             $row['has_proof'],
             [true, 1, '1', 't', 'true'],
             true
         );
 
+        // Group extension history by rental_id
         $extensionHistory[$rentalId][] = $row;
 
-        // Tetap pertahankan alur Extend yang sudah berjalan.
+        // Track active extension (PendingPayment atau AwaitingVerification)
+        // Hanya simpan yang pertama ditemukan (terbaru karena ORDER BY DESC)
         if (!isset($activeExtensions[$rentalId]) && in_array($row['status'], ['PendingPayment', 'AwaitingVerification'], true)) {
             $activeExtensions[$rentalId] = $row;
         }
     }
 
+    // Cek apakah customer punya order history (untuk empty state messaging)
     $hasAnyOrders = !empty(
         get_customer_bookings($pdo, (int) $auth['user_id'])
     );
 
+    // Server timestamp untuk client-side countdown sync (epoch seconds)
     $serverTimestamp = time();
 
 } catch (Throwable $e) {
+    // Catch semua error (PDOException, dll), log dan tampilkan generic error
     error_log(
         'Time Remaining SSR Error: ' . $e->getMessage()
     );
@@ -96,6 +131,12 @@ try {
     exit('Unable to load rental information.');
 }
 
+/**
+ * Helper: Escape HTML untuk output aman (XSS prevention)
+ * Handle null values dengan coalesce ke empty string
+ * @param mixed $value
+ * @return string
+ */
 function rental_escape(mixed $value): string
 {
     return htmlspecialchars(
@@ -105,11 +146,22 @@ function rental_escape(mixed $value): string
     );
 }
 
+/**
+ * Helper: Format uang (Rupiah) tanpa desimal
+ * @param float $amount
+ * @return string
+ */
 function rental_money(float $amount): string
 {
     return 'Rp' . number_format($amount, 0, ',', '.');
 }
 
+/**
+ * Helper: Format tanggal untuk display (WIB timezone)
+ * Return '—' jika null
+ * @param ?string $value
+ * @return string
+ */
 function rental_date(?string $value): string
 {
     if ($value === null) {
@@ -121,6 +173,7 @@ function rental_date(?string $value): string
         ->format('d M Y, H:i');
 }
 
+// Tab definitions: key => label
 $tabs = [
     'all' => 'All',
     '4-hours' => '4 Hours',
@@ -160,6 +213,7 @@ $tabs = [
 
 <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
 
+<!-- Tab Navigation Section -->
 <section class="bg-white">
     <div class="wrap pt-5">
 
@@ -171,6 +225,7 @@ $tabs = [
             Time Remaining Status
         </h1>
 
+        <!-- Tabs: All | 4 Hours | 1 Hour | Overdue | Returned -->
         <div
             id="tabs"
             role="tablist"
@@ -204,22 +259,34 @@ $tabs = [
             $status = $rental['rental_status'];
             $returned = $status === 'Returned';
 
+            // URL ke detail order
             $detailUrl =
                 '/pages/order-detail.php?order=' .
                 rawurlencode($rental['booking_code']);
 
+            // Hitung remaining seconds (serverTimestamp - end_timestamp)
+            // max(0, ...) agar tidak negatif
             $remaining = max(
                 0,
                 $rental['end_timestamp'] - $serverTimestamp
             );
 
+            // Total durasi rental dalam seconds (duration_days * 86400)
             $totalSeconds = (int) $rental['duration_days'] * 86400;
 
+            // Progress percentage (0-100)
             $remainingPercent = $totalSeconds > 0 ? max(0, min(100, ($remaining / $totalSeconds) * 100)) : 0;
 
+            // Flag overdue: belum returned DAN (status Overdue ATAU remaining = 0)
             $overdue = !$returned &&
                 ($status === 'Overdue' || $remaining === 0);
 
+            // Warna awal berdasarkan status:
+            // - Returned: green (#16a34a)
+            // - Overdue: red (#dc2626)
+            // - <= 1 jam: orange (#f97316)
+            // - <= 4 jam: amber (#d97706)
+            // - Normal: green (#16a34a)
             $initialColor = $returned
                 ? '#16a34a'
                 : ($overdue
@@ -266,6 +333,8 @@ $tabs = [
                         <p class="text-[13px] text-slate-500">
                             Total <?= rental_money($rental['total_cost']) ?>
                         </p>
+
+                        <!-- Late Fee Section (conditional) -->
                         <div
                             class="mt-2"
                             data-late-fee
@@ -304,6 +373,7 @@ $tabs = [
 
                     </div>
 
+                    <!-- Right Side: Countdown Clock / Status Badge -->
                     <div class="text-right">
                         <?php if ($returned): ?>
                             <span class="font-medium text-green-600">
@@ -314,7 +384,7 @@ $tabs = [
                                 <p class="text-xs text-red-600">
                                     Returned late
                                 </p>
-                                
+
                             <?php endif; ?>
 
                         <?php else: ?>
@@ -324,10 +394,11 @@ $tabs = [
                                 style="background-color: <?= $initialColor ?>;"
                             >
                                 <?php if ($overdue): ?>
+                                    <!-- Overdue: tampilkan negative time (-HH:MM:SS) -->
                                     -<?= sprintf('%02d:%02d:%02d',
                                             intdiv(max(0, $serverTimestamp - $rental['end_timestamp']), 3600),
                                             intdiv(max(0, $serverTimestamp - $rental['end_timestamp']) % 3600, 60),
-                                            max(0, $serverTimestamp - $rental['end_timestamp']) % 60 
+                                            max(0, $serverTimestamp - $rental['end_timestamp']) % 60
                                     )?>
                                 <?php else: ?>
                                     Calculating...
@@ -337,6 +408,7 @@ $tabs = [
                     </div>
                 </div>
 
+                <!-- Progress Bar (hanya untuk rental yang belum returned) -->
                 <?php if (!$returned): ?>
                     <div
                         class="rental-progress <?= $overdue ? 'is-overdue' : '' ?>"
@@ -391,22 +463,27 @@ $tabs = [
 
                 <?php endif; ?>
 
+                <!-- Action Buttons -->
                 <div class="mt-3 flex flex-wrap justify-end gap-2">
 
-                    <?php 
+                    <?php
+                        // Cek active extension untuk rental ini
                         $extension = $activeExtensions[(int) $rental['rental_id']] ?? null;
-                        
+
+                        // Can extend jika: status Rented, bukan overdue, duration < 7 hari
                         $canExtend = $status === 'Rented'
                             && !$overdue
                             && $rental['duration_days'] < 7;
                     ?>
 
                     <?php if ($extension !== null): ?>
+                        <!-- Ada active extension -->
                         <?php if ($extension['status'] === 'PendingPayment'): ?>
-                            <button 
+                            <!-- PendingPayment: tombol complete payment -->
+                            <button
                                     type="button"
-                                    class="btn btn-indigo px-3 py-1 text-sm font-medium" 
-                                    data-extend-open 
+                                    class="btn btn-indigo px-3 py-1 text-sm font-medium"
+                                    data-extend-open
                                     data-extension-id="<?= (int) $extension['extension_id'] ?>"
                                     data-extra-days="<?= (int) $extension['extra_days'] ?>"
                                     data-created-at="<?= rental_escape((new DateTimeImmutable($extension['created_at']))->format(DATE_ATOM)) ?>"
@@ -417,13 +494,15 @@ $tabs = [
                                 >Complete Extend Payment
                             </button>
                         <?php else: ?>
+                            <!-- AwaitingVerification: status badge -->
                             <span class="text-sm font-semibold text-amber-700">
                                 Extend Awaiting Verification
                             </span>
                         <?php endif; ?>
 
                     <?php elseif ($canExtend): ?>
-                        <button 
+                        <!-- Bisa extend: tombol Extend Rental -->
+                        <button
                             type="button"
                             class="btn btn-indigo px-3 py-1 text-sm font-medium"
                             data-extend-open
@@ -435,6 +514,7 @@ $tabs = [
                         </button>
                     <?php endif; ?>
 
+                    <!-- Look Detail button (selalu ada) -->
                     <a
                         href="<?= rental_escape($detailUrl) ?>"
                         class="btn px-3 py-1 text-sm font-medium border-slate-800 bg-white text-slate-800 hover:bg-slate-800 hover:text-white"
@@ -442,6 +522,7 @@ $tabs = [
                         Look Detail
                     </a>
 
+                    <!-- Order Again (hanya untuk returned) -->
                     <?php if ($returned): ?>
                         <a
                             href="/pages/order-form.php?unit=<?= rawurlencode(
@@ -454,154 +535,158 @@ $tabs = [
                     <?php endif; ?>
                 </div>
 
-                    <?php
-                    $history = $extensionHistory[
-                        (int) $rental['rental_id']
-                    ] ?? [];
+                <!-- Extension History Accordion -->
+                <?php
+                $history = $extensionHistory[
+                    (int) $rental['rental_id']
+                ] ?? [];
 
-                    $extensionLabels = [
-                        'PendingPayment' => 'Waiting for Payment',
-                        'AwaitingVerification' => 'Awaiting Verification',
-                        'Approved' => 'Approved',
-                        'Rejected' => 'Rejected',
-                        'Expired' => 'Expired'
-                    ];
+                $extensionLabels = [
+                    'PendingPayment' => 'Waiting for Payment',
+                    'AwaitingVerification' => 'Awaiting Verification',
+                    'Approved' => 'Approved',
+                    'Rejected' => 'Rejected',
+                    'Expired' => 'Expired'
+                ];
 
-                    $extensionClasses = [
-                        'PendingPayment' => 'pending',
-                        'AwaitingVerification' => 'review',
-                        'Approved' => 'approved',
-                        'Rejected' => 'rejected',
-                        'Expired' => 'expired'
-                    ];
-                    ?>
+                $extensionClasses = [
+                    'PendingPayment' => 'pending',
+                    'AwaitingVerification' => 'review',
+                    'Approved' => 'approved',
+                    'Rejected' => 'rejected',
+                    'Expired' => 'expired'
+                ];
+                ?>
 
-                    <?php if ($history !== []): ?>
-                        <details class="extension-history">
-                            <summary class="extension-history-toggle">
-                                <span>
-                                    Extend History
-                                    <span class="extension-history-count">
-                                        <?= count($history) ?>
-                                    </span>
+                <?php if ($history !== []): ?>
+                    <details class="extension-history">
+                        <summary class="extension-history-toggle">
+                            <span>
+                                Extend History
+                                <span class="extension-history-count">
+                                    <?= count($history) ?>
                                 </span>
-                                <span class="extension-history-chevron"
-                                    aria-hidden="true">⌄</span>
-                            </summary>
+                            </span>
+                            <span class="extension-history-chevron"
+                                aria-hidden="true">⌄</span>
+                        </summary>
 
-                            <div class="extension-history-list">
-                                <?php foreach ($history as $item): ?>
-                                    <?php
-                                    $extensionId = (int) $item['extension_id'];
-                                    $extensionStatus = (string) $item['status'];
+                        <div class="extension-history-list">
+                            <?php foreach ($history as $item): ?>
+                                <?php
+                                $extensionId = (int) $item['extension_id'];
+                                $extensionStatus = (string) $item['status'];
 
-                                    $statusLabel =
-                                        $extensionLabels[$extensionStatus]
-                                        ?? $extensionStatus;
+                                $statusLabel =
+                                    $extensionLabels[$extensionStatus]
+                                    ?? $extensionStatus;
 
-                                    $statusClass =
-                                        $extensionClasses[$extensionStatus]
-                                        ?? 'pending';
-                                    ?>
+                                $statusClass =
+                                    $extensionClasses[$extensionStatus]
+                                    ?? 'pending';
+                                ?>
 
-                                    <article class="extension-history-item">
-                                        <div class="extension-history-top">
-                                            <div>
-                                                <p class="extension-history-days">
-                                                    +<?= (int) $item['extra_days'] ?>
-                                                    day(s)
-                                                </p>
+                                <article class="extension-history-item">
+                                    <div class="extension-history-top">
+                                        <div>
+                                            <p class="extension-history-days">
+                                                +<?= (int) $item['extra_days'] ?>
+                                                day(s)
+                                            </p>
 
-                                                <p class="extension-history-date">
-                                                    Requested:
-                                                    <?= rental_escape(
-                                                        rental_date($item['created_at'])
-                                                    ) ?>
-                                                </p>
-                                            </div>
-
-                                            <span class="extension-history-status <?= rental_escape($statusClass) ?>">
-                                                <?= rental_escape($statusLabel) ?>
-                                            </span>
-                                        </div>
-
-                                        <?php if ($item['reviewed_at'] !== null): ?>
                                             <p class="extension-history-date">
-                                                Reviewed:
+                                                Requested:
                                                 <?= rental_escape(
-                                                    rental_date($item['reviewed_at'])
+                                                    rental_date($item['created_at'])
                                                 ) ?>
                                             </p>
-                                        <?php endif; ?>
+                                        </div>
 
-                                        <?php if ($extensionStatus === 'Approved'): ?>
-                                            <p class="extension-history-message">
-                                                Rental extension approved.
-                                                Your rental duration has been updated.
-                                            </p>
-                                        <?php elseif ($extensionStatus === 'Rejected'): ?>
-                                            <p class="extension-history-message">
-                                                This extension request was rejected
-                                                by admin.
-                                            </p>
-                                        <?php elseif ($extensionStatus === 'Expired'): ?>
-                                            <p class="extension-history-message">
-                                                Payment deadline expired.
-                                                No extra rental duration was added.
-                                            </p>
-                                        <?php elseif ($extensionStatus === 'PendingPayment'): ?>
-                                            <p class="extension-history-message">
-                                                Complete payment before the
-                                                five-minute deadline.
-                                            </p>
-                                        <?php else: ?>
-                                            <p class="extension-history-message">
-                                                Your payment proof is waiting
-                                                for admin verification.
-                                            </p>
-                                        <?php endif; ?>
+                                        <span class="extension-history-status <?= rental_escape($statusClass) ?>">
+                                            <?= rental_escape($statusLabel) ?>
+                                        </span>
+                                    </div>
 
-                                        <?php if ($item['has_proof']): ?>
-                                            <details class="extension-proof-details">
-                                                <summary class="extension-proof-toggle">
-                                                    View Payment Proof
-                                                </summary>
+                                    <?php if ($item['reviewed_at'] !== null): ?>
+                                        <p class="extension-history-date">
+                                            Reviewed:
+                                            <?= rental_escape(
+                                                rental_date($item['reviewed_at'])
+                                            ) ?>
+                                        </p>
+                                    <?php endif; ?>
 
-                                                <div class="extension-proof-content">
-                                                    <img
-                                                        src="/api/rentals/extension-proof.php?extension_id=<?= $extensionId ?>"
-                                                        alt="Payment proof for extension #<?= $extensionId ?>"
-                                                        class="extension-proof-image"
-                                                        loading="lazy"
-                                                        referrerpolicy="no-referrer"
-                                                    >
+                                    <!-- Status Message berdasarkan extension status -->
+                                    <?php if ($extensionStatus === 'Approved'): ?>
+                                        <p class="extension-history-message">
+                                            Rental extension approved.
+                                            Your rental duration has been updated.
+                                        </p>
+                                    <?php elseif ($extensionStatus === 'Rejected'): ?>
+                                        <p class="extension-history-message">
+                                            This extension request was rejected
+                                            by admin.
+                                        </p>
+                                    <?php elseif ($extensionStatus === 'Expired'): ?>
+                                        <p class="extension-history-message">
+                                            Payment deadline expired.
+                                            No extra rental duration was added.
+                                        </p>
+                                    <?php elseif ($extensionStatus === 'PendingPayment'): ?>
+                                        <p class="extension-history-message">
+                                            Complete payment before the
+                                            five-minute deadline.
+                                        </p>
+                                    <?php else: ?>
+                                        <p class="extension-history-message">
+                                            Your payment proof is waiting
+                                            for admin verification.
+                                        </p>
+                                    <?php endif; ?>
 
-                                                    <a
-                                                        href="/api/rentals/extension-proof.php?extension_id=<?= $extensionId ?>"
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        class="extension-proof-link"
-                                                    >
-                                                        Open full image
-                                                    </a>
-                                                </div>
-                                            </details>
-                                        <?php else: ?>
-                                            <p class="extension-history-no-proof">
-                                                No payment proof uploaded.
-                                            </p>
-                                        <?php endif; ?>
-                                    </article>
-                                <?php endforeach; ?>
-                            </div>
-                        </details>
-                    <?php endif; ?>
+                                    <!-- Payment Proof Viewer (jika ada proof) -->
+                                    <?php if ($item['has_proof']): ?>
+                                        <details class="extension-proof-details">
+                                            <summary class="extension-proof-toggle">
+                                                View Payment Proof
+                                            </summary>
+
+                                            <div class="extension-proof-content">
+                                                <img
+                                                    src="/api/rentals/extension-proof.php?extension_id=<?= $extensionId ?>"
+                                                    alt="Payment proof for extension #<?= $extensionId ?>"
+                                                    class="extension-proof-image"
+                                                    loading="lazy"
+                                                    referrerpolicy="no-referrer"
+                                                >
+
+                                                <a
+                                                    href="/api/rentals/extension-proof.php?extension_id=<?= $extensionId ?>"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="extension-proof-link"
+                                                >
+                                                    Open full image
+                                                </a>
+                                            </div>
+                                        </details>
+                                    <?php else: ?>
+                                        <p class="extension-history-no-proof">
+                                            No payment proof uploaded.
+                                        </p>
+                                    <?php endif; ?>
+                                </article>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
+                <?php endif; ?>
             </li>
 
         <?php endforeach; ?>
 
     </ul>
 
+    <!-- Empty State (tidak ada rental) -->
     <div
         id="empty-state"
         class="flex flex-col items-center gap-4 pt-25 text-center"
@@ -632,6 +717,8 @@ $tabs = [
     </div>
 
 </main>
+
+<!-- Extend Rental Modal (Popup) -->
 <div id="extend-modal"
      role="dialog"
      aria-modal="true"
@@ -655,6 +742,7 @@ $tabs = [
 
         <p id="extend-device" class="extend-device-name"></p>
 
+        <!-- Form 1: Request Extension (pilih extra days) -->
         <form id="extend-request-form">
             <div class="extend-field">
                 <label for="extend-days">Extra Duration</label>
@@ -677,6 +765,7 @@ $tabs = [
             </div>
         </form>
 
+        <!-- Form 2: Upload Payment Proof (QRIS) -->
         <form id="extend-payment-form"
             hidden
             enctype="multipart/form-data">

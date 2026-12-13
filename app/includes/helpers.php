@@ -1,4 +1,13 @@
 <?php
+/**
+ * @file helpers.php
+ * @description Dokumentasi inline untuk file helpers.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 
 function read_json_body(): array
 {

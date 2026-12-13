@@ -1,11 +1,25 @@
 <?php
+/**
+ * @file devices.php
+ * @description Fungsi-fungsi untuk mengelola data perangkat (PlayStation) dan ketersediaan rental.
+ *
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 declare(strict_types=1);
 
 /**
- * Mengambil daftar perangkat beserta status rental aktif.
+ * Mengambil daftar semua perangkat beserta status rental aktif saat ini.
+ * Menggunakan LEFT JOIN ke subquery untuk menentukan apakah device sedang disewa.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @return array Daftar perangkat dengan flag is_rented dan end_time rental aktif.
  */
 function get_devices(PDO $pdo): array
 {
+    // Query utama untuk mengambil device dan status rental aktif terbaru
     $query = $pdo->query(
         "SELECT
             d.device_id,
@@ -29,9 +43,11 @@ function get_devices(PDO $pdo): array
              JOIN payment p
                  ON p.booking_id = b.booking_id
             WHERE
+                -- Kondisi 1: Rental sedang berlangsung (Rented/Overdue)
                 r.rental_status IN ('Rented', 'Overdue')
 
                 OR (
+                    -- Kondisi 2: Pre-order sudah dibayar dan dikirim atau confirmed tapi jadwal sudah lewat
                     r.rental_status = 'Booked'
                     AND p.payment_status = 'Paid'
                     AND (
@@ -47,6 +63,7 @@ function get_devices(PDO $pdo): array
                 )
 
                 OR (
+                    -- Kondisi 3: Waktu rental sudah dimulai (start_time lewat) & payment belum expired
                     r.rental_status = 'Booked'
                     AND r.start_time <= statement_timestamp()
                     AND r.end_time > statement_timestamp()
@@ -72,6 +89,7 @@ function get_devices(PDO $pdo): array
 
     $devices = [];
 
+    // Memproses hasil query dan mengonversi tipe data
     foreach ($query->fetchAll() as $device) {
         $devices[] = [
             'device_id' => (int) $device['device_id'],
@@ -79,6 +97,7 @@ function get_devices(PDO $pdo): array
             'category' => $device['category'],
             'status' => $device['status'],
             'price_per_day' => (float) $device['price_per_day'],
+            // Normalisasi boolean dari PostgreSQL (bisa 't', 'f', 1, 0, true, false)
             'is_rented' => in_array(
                 $device['is_rented'],
                 [true, 1, '1', 't', 'true'],
@@ -91,8 +110,19 @@ function get_devices(PDO $pdo): array
     return $devices;
 }
 
-function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeImmutable $endTime,?string $category = null): array 
+/**
+ * Mengambil daftar perangkat yang tersedia untuk disewa pada rentang waktu tertentu.
+ * Menggunakan NOT EXISTS untuk mengecek konflik jadwal dengan rental yang sudah dibooking.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param DateTimeImmutable $startTime Waktu mulai sewa.
+ * @param DateTimeImmutable $endTime Waktu selesai sewa.
+ * @param string|null $category Filter kategori opsional (PS4, PS5, dll).
+ * @return array Daftar perangkat yang available dan tidak konflik jadwal.
+ */
+function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeImmutable $endTime,?string $category = null): array
 {
+    // Persiapkan parameter waktu untuk prepared statement
     $params = [
         'start_time' => $startTime->format('Y-m-d H:i:sP'),
         'end_time' => $endTime->format('Y-m-d H:i:sP'),
@@ -100,11 +130,13 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
 
     $categoryFilter = '';
 
+    // Tambahkan filter kategori jika diberikan
     if ($category !== null) {
         $categoryFilter = 'AND d.category = :category';
         $params['category'] = $category;
     }
 
+    // Query kompleks dengan double NOT EXISTS untuk pengecekan ketersediaan
     $query = $pdo->prepare(
         "SELECT
             d.device_id,
@@ -115,6 +147,7 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
          WHERE d.status = 'Available'
            {$categoryFilter}
 
+           -- Cek 1: Device tidak sedang Overdue atau Rented tapi sudah lewat end_time
            AND NOT EXISTS (
                SELECT 1
                FROM v_rental held
@@ -128,6 +161,7 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
                  )
            )
 
+           -- Cek 2: Device tidak memiliki booking aktif yang tumpang tindih (overlap)
            AND NOT EXISTS (
                SELECT 1
                FROM v_rental r
@@ -143,44 +177,45 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
                      'Pending', 'AwaitingVerification', 'Paid'
                  )
                  AND (
+                     -- Hanya cek expired jika status Pending
                      p.payment_status <> 'Pending'
                      OR p.payment_expires_at IS NULL
                      OR p.payment_expires_at > statement_timestamp()
                  )
 
-                AND b.fulfillment_status <> 'Cancelled'
+                 AND b.fulfillment_status <> 'Cancelled'
 
-                AND (
+                 AND (
 
-                    -- Device currently being delivered.
-                    (
-                        b.fulfillment_status = 'Shipped'
-                        AND p.payment_status = 'Paid'
-                    )
+                     -- Device sedang dalam pengiriman (Shipped & Paid)
+                     (
+                         b.fulfillment_status = 'Shipped'
+                         AND p.payment_status = 'Paid'
+                     )
 
-                    OR
+                     OR
 
-                    -- Confirmed pre-order with delayed delivery.
-                    (
-                        r.rental_status = 'Booked'
-                        AND b.fulfillment_status = 'Confirmed'
-                        AND p.payment_status = 'Paid'
-                        AND b.scheduled_at IS NOT NULL
-                        AND b.scheduled_at <
-                            statement_timestamp()
-                    )
+                     -- Pre-order Confirmed tapi jadwal kirim sudah lewat (delayed)
+                     (
+                         r.rental_status = 'Booked'
+                         AND b.fulfillment_status = 'Confirmed'
+                         AND p.payment_status = 'Paid'
+                         AND b.scheduled_at IS NOT NULL
+                         AND b.scheduled_at <
+                             statement_timestamp()
+                     )
 
-                    OR
+                     OR
 
-                    -- Normal reservation overlap.
-                    (
-                        r.start_time <
-                            CAST(:end_time AS TIMESTAMPTZ)
+                     -- Normal reservation overlap (tumpang tindih waktu sewa)
+                     (
+                         r.start_time <
+                             CAST(:end_time AS TIMESTAMPTZ)
 
-                        AND r.end_time >
-                            CAST(:start_time AS TIMESTAMPTZ)
-                    )
-                )
+                         AND r.end_time >
+                             CAST(:start_time AS TIMESTAMPTZ)
+                     )
+                 )
            )
          ORDER BY
              d.category ASC,
@@ -197,13 +232,20 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
             'device_id' => (int) $device['device_id'],
             'device_name' => $device['device_name'],
             'category' => $device['category'],
-            'price_per_day' => (float) $device['price_per_day'], 
+            'price_per_day' => (float) $device['price_per_day'],
         ];
     }
 
     return $devices;
 }
 
+/**
+ * Mengambil detail harga dan status satu perangkat spesifik berdasarkan ID.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param int $deviceId ID perangkat.
+ * @return array|null Data perangkat atau null jika tidak ditemukan.
+ */
 function get_device_pricing(PDO $pdo, int $deviceId): ?array
 {
     $stmt = $pdo->prepare(
@@ -233,4 +275,3 @@ function get_device_pricing(PDO $pdo, int $deviceId): ?array
         'price_per_day' => (float) $device['price_per_day'],
     ];
 }
-

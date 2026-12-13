@@ -1,4 +1,13 @@
 <?php
+/**
+ * @file back-button.php
+ * @description Dokumentasi inline untuk file back-button.php
+ * 
+ * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
 $backUrl = $backUrl ?? '/index.php';
 $backText = $backText ?? 'Back to Home';
 ?>
