@@ -52,12 +52,13 @@ if (env('DB_NAME', '') === '' || env('DB_USER', '') === '') {
     db_fail('DB_NAME atau DB_USER di .env belum diisi');
 }
 
-// 4. Membangun DSN (Data Source Name) untuk PostgreSQL dengan sslmode=require
+// 4. Membangun DSN (Data Source Name) untuk PostgreSQL
 $dsn = sprintf(
-    'pgsql:host=%s;port=%s;dbname=%s;sslmode=require',
+    'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
     env('DB_HOST', 'localhost'),
     env('DB_PORT', '5432'),
-    env('DB_NAME')
+    env('DB_NAME'),
+    env('DB_SSLMODE', 'prefer')
 );
 
 // 5. Inisialisasi koneksi PDO

@@ -18,3 +18,5 @@ node_modules/
 SSR_TESTING/
 
 novaps-private/
+
+.claude/
