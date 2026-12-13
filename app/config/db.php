@@ -58,7 +58,7 @@ $dsn = sprintf(
     env('DB_HOST', 'localhost'),
     env('DB_PORT', '5432'),
     env('DB_NAME'),
-    env('DB_SSLMODE', 'prefer')
+    env('DB_SSLMODE', 'require')
 );
 
 // 5. Inisialisasi koneksi PDO

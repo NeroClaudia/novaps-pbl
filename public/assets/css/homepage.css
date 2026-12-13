@@ -1,0 +1,235 @@
+/* =========================================
+   NovaPS - Homepage
+   ========================================= */
+
+/* Hero and unit sections */
+
+#hero,
+#units {
+    padding-top: 80px;
+    padding-bottom: 80px;
+}
+
+.hero-title {
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Background slideshow */
+
+.slideshow-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    transition: opacity 2s ease-in-out;
+    pointer-events: none;
+}
+
+.slideshow-layer.is-active {
+    opacity: 1;
+}
+
+.slideshow-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0.05;
+    pointer-events: none;
+
+    background-image:
+        radial-gradient(#fff 0.5px, transparent 0.5px);
+
+    background-size: 24px 24px;
+}
+
+/* Gaming section decorations */
+
+.gaming-section {
+    position: relative;
+    overflow: hidden;
+
+    --gaming-background-opacity: 1;
+    --gaming-grid-opacity: 0.35;
+    --gaming-grid-color: rgba(255, 255, 255, 0.13);
+    --gaming-dot-color: rgba(129, 140, 248, 0.4);
+    --gaming-dot-opacity: 0.5;
+}
+
+.gaming-section--light {
+    --gaming-background-opacity: 0.08;
+    --gaming-grid-opacity: 0.18;
+    --gaming-grid-color: rgba(0, 0, 0, 0.06);
+    --gaming-dot-color: rgba(99, 102, 241, 0.25);
+    --gaming-dot-opacity: 0.35;
+}
+
+.gaming-background,
+.gaming-grid,
+.gaming-halftone,
+.gaming-decoration {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.gaming-background {
+    inset: 0;
+
+    background: linear-gradient(
+        120deg,
+        #0b1226 0%,
+        #172554 48%,
+        #2e1065 100%
+    );
+
+    opacity: var(--gaming-background-opacity);
+}
+
+.gaming-grid {
+    inset: 0;
+
+    background-image: radial-gradient(
+        var(--gaming-grid-color) 1px,
+        transparent 1.6px
+    );
+
+    background-size: 22px 22px;
+    opacity: var(--gaming-grid-opacity);
+}
+
+.gaming-halftone {
+    bottom: 0;
+    right: 0;
+    width: 260px;
+    height: 150px;
+
+    background-image: radial-gradient(
+        var(--gaming-dot-color) 2px,
+        transparent 2.6px
+    );
+
+    background-size: 14px 14px;
+    opacity: var(--gaming-dot-opacity);
+}
+
+/* Decorative SVG positions */
+
+.gaming-stripe-top {
+    top: 16px;
+    right: 24px;
+}
+
+.gaming-stripe-bottom {
+    bottom: 12px;
+    left: 24px;
+}
+
+.gaming-triangle {
+    top: 52px;
+    right: 215px;
+}
+
+.gaming-circle {
+    top: 108px;
+    right: -28px;
+}
+
+.gaming-square {
+    bottom: 64px;
+    left: -16px;
+}
+
+.gaming-cross {
+    bottom: 18px;
+    right: 52px;
+}
+
+/* Light section decoration positions */
+
+.gaming-section--light .gaming-stripe-top {
+    top: 24px;
+    right: 32px;
+}
+
+.gaming-section--light .gaming-stripe-bottom {
+    bottom: 20px;
+    left: 32px;
+}
+
+.gaming-section--light .gaming-triangle {
+    top: 60px;
+    right: 220px;
+}
+
+.gaming-section--light .gaming-circle {
+    top: 116px;
+    right: -36px;
+}
+
+.gaming-section--light .gaming-square {
+    bottom: 72px;
+    left: -24px;
+}
+
+.gaming-section--light .gaming-cross {
+    bottom: 26px;
+    right: 60px;
+}
+
+/* Unit cards */
+
+.unit-card {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+
+    transition:
+        box-shadow 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.unit-card:hover {
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.1),
+        0 0 0 1px rgba(99, 102, 241, 0.1);
+}
+
+.unit-card--highlight {
+    border-color: rgba(99, 102, 241, 0.2);
+}
+
+.unit-card--highlight:hover {
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.1),
+        0 0 0 1px rgba(99, 102, 241, 0.15);
+}
+
+/* Call to action */
+
+.homepage-cta {
+    background: linear-gradient(
+        90deg,
+        #6366f1 0%,
+        #9333ea 100%
+    );
+}
+
+.homepage-cta-button {
+    transition:
+        background-color 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        color 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.homepage-cta-button:hover {
+    background-color: #4f46e5;
+    color: white;
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .slideshow-layer,
+    .unit-card,
+    .homepage-cta-button {
+        transition: none;
+    }
+}

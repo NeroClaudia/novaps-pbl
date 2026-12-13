@@ -79,12 +79,14 @@ foreach(['PS3', 'PS4'] as $category) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>"/>
+    <link rel="stylesheet" href="<?= asset('/assets/css/homepage.css') ?>"/>
     <script src="/assets/js/shared/session.js"></script>
     <script src="/assets/js/shared/api.js" data-api-base="/api" defer></script>
 
     <?php require __DIR__ . '/../app/partials/popup-assets.php'; ?>
     
     <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
+    <script src="<?= asset('/assets/js/shared/slideshow.js') ?>" defer></script>
     <script src="<?= asset('/assets/js/index.js') ?>" defer></script>
 </head>
 <body class="bg-white text-slate-800">
@@ -92,55 +94,11 @@ foreach(['PS3', 'PS4'] as $category) {
 <?php require __DIR__ . '/../app/partials/navbar.php'; ?>
 
 <!-- Hero -->
-<section id="hero" class="relative overflow-hidden bg-indigo-950 pb-26.5 pt-28 text-white max-sm:py-18"
-         style="padding-top: 80px; padding-bottom: 80px;">
-    <!-- Background crossfade layers: only these fade, content stays put -->
-    <div id="heroBgA" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:1; transition:opacity 2s ease-in-out;"></div>
-    <div id="heroBgB" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:0; transition:opacity 2s ease-in-out;"></div>
-    <!-- Subtle Tech Pattern Overlay -->
-    <div class="absolute inset-0 opacity-[0.05] pointer-events-none"
-         style="background-image: radial-gradient(#fff 0.5px, transparent 0.5px); background-size: 24px 24px; z-index:1;"></div>
-
-    <script>
-        const images = [
-            '/assets/img/hero-bg.jpg',
-            '/assets/img/hero-slide-1.jpg',
-            '/assets/img/hero-slide-2.jpg',
-            '/assets/img/hero-slide-4.jpg',
-            '/assets/img/hero-slide-5.jpg'
-        ];
-        let currentIdx = 0;
-        let usingA = true;
-        const bgA = document.getElementById('heroBgA');
-        const bgB = document.getElementById('heroBgB');
-
-        function bgUrl(img) {
-            return 'linear-gradient(to right, rgba(30, 27, 75, 0.95) 0%, rgba(30, 27, 75, 0.8) 50%, rgba(30, 27, 75, 0.4) 100%), url("' + img + '")';
-        }
-
-        function changeHeroBg() {
-            currentIdx = (currentIdx + 1) % images.length;
-            const nextUrl = bgUrl(images[currentIdx]);
-
-            // Crossfade: only the background layers fade, section content stays opaque
-            if (usingA) {
-                bgB.style.backgroundImage = nextUrl;
-                bgA.style.opacity = 0;
-                bgB.style.opacity = 1;
-            } else {
-                bgA.style.backgroundImage = nextUrl;
-                bgB.style.opacity = 0;
-                bgA.style.opacity = 1;
-            }
-            usingA = !usingA;
-        }
-
-        // Initialize layer A with first image
-        bgA.style.backgroundImage = bgUrl(images[0]);
-        setInterval(changeHeroBg, 5000);
-    </script>
-
-
+<!-- Hero -->
+<section id="hero" class="relative overflow-hidden bg-indigo-950 pb-26.5 pt-28 text-white max-sm:py-18">
+    <div id="heroBgA" class="slideshow-layer is-active" aria-hidden="true"></div>
+    <div id="heroBgB" class="slideshow-layer" aria-hidden="true"></div>
+    <div class="slideshow-overlay" aria-hidden="true"></div>
     <div class="wrap relative z-10">
         <div class="grid grid-cols-1 items-start gap-8
             min-[901px]:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)]
@@ -149,9 +107,8 @@ foreach(['PS3', 'PS4'] as $category) {
 
             <!-- Hero Content -->
             <div class="min-w-0">
-                <h1 class="mb-3.5 font-display text-5xl font-bold
-                           leading-[1.3] max-md:text-4xl"
-                    style="text-shadow: 0 4px 12px rgba(0,0,0,0.5);">
+                <h1 class="hero-title mb-3.5 font-display text-5xl font-bold
+                           leading-[1.3] max-md:text-4xl">
                     Rent your PS now,<br/>And Enjoy the Game!
                 </h1>
 
@@ -219,10 +176,9 @@ foreach(['PS3', 'PS4'] as $category) {
 </section>
 
 <!-- Why choose us -->
-<section class="bg-slate-800 pb-16 pt-15.5 text-white relative overflow-hidden">
-    <!-- Background gaming: gradient + dot-grid + slash stripes + PS symbols + halftone dots -->
-    <div aria-hidden="true" style="position:absolute; inset:0; z-index:0; pointer-events:none; background: linear-gradient(120deg, #0b1226 0%, #172554 48%, #2e1065 100%);"></div>
-    <div aria-hidden="true" style="position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0.35; background-image: radial-gradient(rgba(255,255,255,0.13) 1px, transparent 1.6px); background-size:22px 22px;"></div>
+<section class="gaming-section bg-slate-800 pb-16 pt-15.5 text-white">
+    <div class="gaming-background" aria-hidden="true"></div>
+    <div class="gaming-grid" aria-hidden="true"></div>
     <svg aria-hidden="true" style="position:absolute; top:16px; right:24px; z-index:0; pointer-events:none;" width="170" height="80" viewBox="0 0 170 80" fill="none">
         <path d="M20 72L75 8M45 72L100 8M70 72L125 8" stroke="rgba(255,255,255,0.18)" stroke-width="6" stroke-linecap="round"/>
     </svg>
@@ -445,42 +401,6 @@ foreach(['PS3', 'PS4'] as $category) {
     <!-- Background crossfade layers: 5 popular game wallpapers, blended smoothly -->
     <div id="unitsBgA" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:1; transition:opacity 2s ease-in-out;"></div>
     <div id="unitsBgB" style="position:absolute; inset:0; z-index:0; background-size:cover; background-position:center; opacity:0; transition:opacity 2s ease-in-out;"></div>
-    <script>
-        const unitsImages = [
-            '/assets/img/unit-pes.jpg',
-            '/assets/img/unit-gta5.jpg',
-            '/assets/img/unit-naruto.jpg',
-            '/assets/img/unit-re4.jpg',
-            '/assets/img/unit-tekken7.jpg'
-        ];
-        let unitsIdx = 0;
-        let unitsUsingA = true;
-        const unitsBgA = document.getElementById('unitsBgA');
-        const unitsBgB = document.getElementById('unitsBgB');
-
-        function unitsBgUrl(img) {
-            return 'linear-gradient(to right, rgba(248, 250, 252, 0.95) 0%, rgba(248, 250, 252, 0.8) 50%, rgba(248, 250, 252, 0.55) 100%), url("' + img + '")';
-        }
-
-        function changeUnitsBg() {
-            unitsIdx = (unitsIdx + 1) % unitsImages.length;
-            const nextUrl = unitsBgUrl(unitsImages[unitsIdx]);
-
-            if (unitsUsingA) {
-                unitsBgB.style.backgroundImage = nextUrl;
-                unitsBgA.style.opacity = 0;
-                unitsBgB.style.opacity = 1;
-            } else {
-                unitsBgA.style.backgroundImage = nextUrl;
-                unitsBgB.style.opacity = 0;
-                unitsBgA.style.opacity = 1;
-            }
-            unitsUsingA = !unitsUsingA;
-        }
-
-        unitsBgA.style.backgroundImage = unitsBgUrl(unitsImages[0]);
-        setInterval(changeUnitsBg, 5000);
-    </script>
     <div class="absolute inset-0 opacity-[0.05] pointer-events-none"
          style="background-image: radial-gradient(#fff 0.5px, transparent 0.5px); background-size: 24px 24px; z-index:1;"></div>
     <div class="wrap relative z-10">
