@@ -54,7 +54,17 @@
     formError.style.whiteSpace = "pre-line";
   }
 
-  async function getAPI(path) {
+
+  /**
+   * Mengambil data dari API backend.
+   *
+   * Secara default hanya mengembalikan result.data
+   * untuk mempertahankan kompatibilitas kode sebelumnya.
+   *
+   * fullResponse digunakan apabila caller membutuhkan
+   * metadata tambahan seperti schedule_conflicts.
+   */
+  async function getAPI(path, fullResponse = false) {
     const response = await fetch(`${API_BASE}/${path}`, {
       credentials: "same-origin",
       cache: "no-store"
@@ -63,11 +73,14 @@
     const result = await response.json();
 
     if (!response.ok || result.success !== true) {
-      throw new Error(result.message || "Gagal mengambil data.");
+      throw new Error(
+        result.message || "Gagal mengambil data."
+      );
     }
 
-    return result.data;
+    return fullResponse ? result : result.data;
   }
+
 
   async function postAPI(path, body) {
     const response = await fetch(`${API_BASE}/${path}`, {
@@ -147,6 +160,16 @@
   let loadingAvailability = false;
   let availabilityRequest = 0;
   let availabilityFailed = false;
+
+  // Metadata konflik jadwal berdasarkan kategori perangkat.
+  const scheduleConflicts = {
+      ps3: 0,
+      ps4: 0
+  };
+
+  // Mencegah notifikasi konflik yang sama muncul berulang kali.
+  let lastScheduleConflictKey = null;
+  let lastCartConflictKey = null;
 
   const inventory = {
     ps3: [],
@@ -413,7 +436,8 @@ function handleScheduleChange() {
 
     showMessage("");
 
-    updateAvailability();
+    // Periksa konflik setelah customer mengubah jadwal.
+    updateAvailability(true);
 }
 
 
@@ -432,18 +456,32 @@ function handleScheduleChange() {
      Available Inventory
      ========================================= */
 
-  async function fetchAvailable(category, days, startTime) {
+
+  /**
+   * Mengambil daftar device yang tersedia berdasarkan
+   * kategori, durasi, dan waktu mulai rental.
+   *
+   * includeMetadata digunakan untuk mendapatkan informasi
+   * konflik jadwal tanpa mengubah return value default.
+   */
+  async function fetchAvailable(
+    category,
+    days,
+    startTime,
+    includeMetadata = false
+  ) {
     const params = new URLSearchParams({
       start_time: startTime,
       duration_days: String(days),
       category: category.toUpperCase()
     });
 
-    const devices = await getAPI(
-      `devices/available.php?${params.toString()}`
+    const result = await getAPI(
+      `devices/available.php?${params.toString()}`,
+      true
     );
 
-    return devices
+    const devices = result.data
       .map(device => ({
         device_id: Number(device.device_id),
         price: Number(device.price_per_day),
@@ -459,6 +497,25 @@ function handleScheduleChange() {
         a.price - b.price ||
         a.device_id - b.device_id
       );
+
+    // Pertahankan return value lama untuk resolveItems().
+    if (!includeMetadata) {
+      return devices;
+    }
+
+    const affectedUnits = Number(
+      result.meta?.schedule_conflicts?.affected_units
+    );
+
+    return {
+      devices,
+
+      affectedUnits:
+        Number.isInteger(affectedUnits) &&
+        affectedUnits > 0
+          ? affectedUnits
+          : 0
+    };
   }
 
   function availableUnits(category) {
@@ -482,6 +539,183 @@ function handleScheduleChange() {
 
     return availableUnits(selectedConsole)
       .slice(0, quantity);
+  }
+
+
+  /* =========================================
+     Schedule Conflict Notifications
+     ========================================= */
+
+  /**
+   * Membuat identifier jadwal untuk mencegah
+   * notifikasi yang sama muncul berulang kali.
+   *
+   * Rent Now menggunakan identifier tetap karena
+   * waktu mulai rental berubah mengikuti waktu aktual.
+   */
+  function getConflictScheduleKey() {
+    return isPreOrder()
+      ? getScheduledAt()
+      : "rent-now";
+  }
+
+  /**
+   * Menampilkan notifikasi apabila konflik jadwal
+   * berdampak pada jumlah unit yang ingin dipesan.
+   *
+   * Tidak menampilkan popup apabila unit alternatif
+   * masih mencukupi kebutuhan customer.
+   */
+  function notifyScheduleConflict(
+    requestedQuantity = quantity
+  ) {
+    if (
+      submitting ||
+      loadingAvailability ||
+      availabilityFailed ||
+      !isScheduleReady() ||
+      !selectedConsole
+    ) {
+      return;
+    }
+
+    const affectedUnits =
+      scheduleConflicts[selectedConsole] || 0;
+
+    const availableCount = maximumQuantity();
+
+    if (
+      affectedUnits === 0 ||
+      availableCount >= requestedQuantity
+    ) {
+      lastScheduleConflictKey = null;
+      return;
+    }
+
+    const conflictKey = [
+      getConflictScheduleKey(),
+      selectedConsole,
+      getDuration()
+    ].join(":");
+
+    // Jangan tampilkan konflik yang sama berulang kali.
+    if (
+      lastScheduleConflictKey === conflictKey ||
+      window.Swal?.isVisible()
+    ) {
+      return;
+    }
+
+    lastScheduleConflictKey = conflictKey;
+
+    const message =
+      `${affectedUnits} ${consoleName(selectedConsole)} ` +
+      `${affectedUnits === 1 ? "unit has" : "units have"} ` +
+      "a conflicting rental schedule. " +
+      "There are not enough available units for your selection. " +
+      "Try a shorter rental duration or another schedule.";
+
+    if (window.Popup) {
+      void window.Popup.warning(
+        message,
+        "Schedule Conflict"
+      );
+    } else {
+      showMessage(message);
+    }
+  }
+
+  /**
+   * Memeriksa apakah perangkat dalam keranjang
+   * masih tersedia berdasarkan durasi masing-masing.
+   *
+   * Cache digunakan untuk menghindari request berulang
+   * pada kategori dan durasi rental yang sama.
+   */
+  async function findUnavailableCartItems(
+    startTime,
+    availabilityCache
+  ) {
+    const snapshot = cart.map(item => ({ ...item }));
+    const unavailableItems = [];
+
+    for (const item of snapshot) {
+      const key = `${item.unit}:${item.days}`;
+
+      if (!availabilityCache.has(key)) {
+        availabilityCache.set(
+          key,
+          fetchAvailable(
+            item.unit,
+            item.days,
+            startTime
+          )
+        );
+      }
+
+      const devices = await availabilityCache.get(key);
+
+      const available = devices.some(
+        device => device.device_id === item.device_id
+      );
+
+      if (!available) {
+        unavailableItems.push(item);
+      }
+    }
+
+    return unavailableItems;
+  }
+
+  /**
+   * Memberikan peringatan ketika perangkat dalam
+   * keranjang tidak lagi tersedia.
+   *
+   * Keranjang tidak dihapus otomatis agar customer
+   * dapat meninjau pesanannya terlebih dahulu.
+   */
+  function notifyCartConflict(unavailableItems) {
+    const currentIds = new Set(
+      cart.map(item => item.device_id)
+    );
+
+    const affectedItems = unavailableItems.filter(
+      item => currentIds.has(item.device_id)
+    );
+
+    if (affectedItems.length === 0) {
+      lastCartConflictKey = null;
+      return false;
+    }
+
+    const conflictKey = affectedItems
+      .map(item => `${item.device_id}:${item.days}`)
+      .sort()
+      .join("|");
+
+    if (
+      lastCartConflictKey !== conflictKey &&
+      !window.Swal?.isVisible()
+    ) {
+      lastCartConflictKey = conflictKey;
+
+      const message =
+        "One or more units in your cart are no longer " +
+        "available for your selected rental period. " +
+        "Please remove the unavailable units and " +
+        "add available units before continuing.";
+
+      if (window.Popup) {
+        void window.Popup.warning(
+          message,
+          "Availability Changed"
+        );
+      } else {
+        showMessage(message);
+      }
+    }
+
+    return true;
   }
 
 
@@ -543,6 +777,9 @@ function handleScheduleChange() {
       quantity = 1;
 
       refresh();
+
+      // Periksa konflik ketika customer memilih console.
+      notifyScheduleConflict();
     });
   });
 
@@ -623,10 +860,22 @@ function handleScheduleChange() {
         "Unable to check stock. Please try again.";
 
     } else if (maxQuantity === 0) {
-      configHint.textContent =
-        "No units are available for this rental duration.";
+
+      const affectedUnits =
+        scheduleConflicts[selectedConsole] || 0;
+
+      if (affectedUnits > 0) {
+        configHint.textContent =
+          "Units are unavailable for your selected " +
+          "rental period due to existing reservations. " +
+          "Try a different schedule or shorter duration.";
+      } else {
+        configHint.textContent =
+          "No units are available for this rental duration.";
+      }
 
     } else {
+
       configHint.textContent =
         `${maxQuantity} ${maxQuantity === 1 ? "unit" : "units"} available to add`;
     }
@@ -654,7 +903,8 @@ function handleScheduleChange() {
   durationInput.addEventListener("change", () => {
     if (submitting) return;
 
-    updateAvailability();
+    // Periksa konflik setelah customer mengubah durasi.
+    updateAvailability(true);
   });
 
   scheduledDate.addEventListener("change", handleScheduleChange);
@@ -1305,11 +1555,25 @@ function setCheckoutRequirement(id, ready) {
     });
   });
 
+
   /* =========================================
      Availability Refresh
      ========================================= */
 
-  async function updateAvailability() {
+  /**
+   * Memperbarui ketersediaan perangkat dan metadata
+   * konflik berdasarkan jadwal rental customer.
+   *
+   * notifyConflict:
+   * - true: perubahan jadwal atau durasi oleh customer.
+   * - false: initialization dan refresh otomatis.
+   *
+   * Konflik keranjang tetap diperiksa pada refresh
+   * otomatis karena ketersediaan dapat berubah.
+   */
+  async function updateAvailability(
+    notifyConflict = false
+  ) {
     if (submitting) return;
 
     const requestId = ++availabilityRequest;
@@ -1317,9 +1581,21 @@ function setCheckoutRequirement(id, ready) {
     const days = getDuration();
     const startTime = getRentalStartTime();
 
+    // Simpan jumlah pilihan sebelum renderConfiguration()
+    // menyesuaikannya dengan stok terbaru.
+    const requestedQuantity = quantity;
+
+    const requestedConsole = selectedConsole;
+
     if (!isScheduleReady() || !startTime) {
       inventory.ps3 = [];
-      inventory.ps4 = []; 
+      inventory.ps4 = [];
+
+      scheduleConflicts.ps3 = 0;
+      scheduleConflicts.ps4 = 0;
+
+      lastScheduleConflictKey = null;
+      lastCartConflictKey = null;
 
       loadingAvailability = false;
       availabilityFailed = false;
@@ -1334,18 +1610,43 @@ function setCheckoutRequirement(id, ready) {
 
     refresh();
 
+    let unavailableItems = [];
+
     try {
+      // Ambil daftar device beserta metadata konflik.
       const [ps3, ps4] = await Promise.all([
-        fetchAvailable("ps3", days, startTime),
-        fetchAvailable("ps4", days, startTime)
+        fetchAvailable("ps3", days, startTime, true),
+        fetchAvailable("ps4", days, startTime, true)
       ]);
 
+      // Abaikan respons request yang sudah tidak relevan.
       if (requestId !== availabilityRequest) {
         return;
       }
 
-      inventory.ps3 = ps3;
-      inventory.ps4 = ps4;
+      inventory.ps3 = ps3.devices;
+      inventory.ps4 = ps4.devices;
+
+      scheduleConflicts.ps3 = ps3.affectedUnits;
+      scheduleConflicts.ps4 = ps4.affectedUnits;
+
+      /*
+       * Gunakan kembali hasil availability yang sudah
+       * diperoleh untuk kategori dan durasi yang sama.
+       */
+      const availabilityCache = new Map([
+        [`ps3:${days}`, ps3.devices],
+        [`ps4:${days}`, ps4.devices]
+      ]);
+
+      // Periksa keranjang berdasarkan durasi setiap item.
+      if (cart.length > 0) {
+        unavailableItems =
+          await findUnavailableCartItems(
+            startTime,
+            availabilityCache
+          );
+      }
 
     } catch (error) {
       if (requestId !== availabilityRequest) {
@@ -1354,6 +1655,9 @@ function setCheckoutRequirement(id, ready) {
 
       inventory.ps3 = [];
       inventory.ps4 = [];
+
+      scheduleConflicts.ps3 = 0;
+      scheduleConflicts.ps4 = 0;
 
       availabilityFailed = true;
 
@@ -1365,7 +1669,26 @@ function setCheckoutRequirement(id, ready) {
     } finally {
       if (requestId === availabilityRequest) {
         loadingAvailability = false;
+
         refresh();
+
+        if (!availabilityFailed && !submitting) {
+          // Prioritaskan konflik pada keranjang.
+          const hasCartConflict =
+            notifyCartConflict(unavailableItems);
+
+          // Notifikasi pilihan rental hanya ditampilkan
+          // jika dipicu oleh interaksi customer.
+          if (
+            notifyConflict &&
+            !hasCartConflict &&
+            requestedConsole === selectedConsole
+          ) {
+            notifyScheduleConflict(
+              requestedQuantity
+            );
+          }
+        }
       }
     }
   }
@@ -1402,10 +1725,16 @@ function setCheckoutRequirement(id, ready) {
           );
 
           if (!device) {
-              throw new Error(
-                  `${consoleName(item.unit)} tidak lagi tersedia. ` +
-                  "Hapus unit tersebut dan tambahkan kembali."
+              const error = new Error(
+                  `${consoleName(item.unit)} is no longer ` +
+                  "available for the selected rental period. " +
+                  "Please remove the unit and add it again."
               );
+
+              // Error khusus dari validasi frontend.
+              error.code = "CART_UNAVAILABLE";
+
+              throw error;
           }
 
           if (device.price !== item.price) {
@@ -1535,9 +1864,7 @@ function setCheckoutRequirement(id, ready) {
     } catch (error) {
       console.error("Checkout error:", error);
 
-        if (
-            error.code === "SHIPPING_COST_CHANGED"
-        ) {
+        if (error.code === "SHIPPING_COST_CHANGED") {
             deliveryQuote = null;
 
             showMessage(
@@ -1553,6 +1880,39 @@ function setCheckoutRequirement(id, ready) {
 
             if (retryButton) {
                 retryButton.hidden = false;
+            }
+
+
+        } else if (error.code === "SLOT_TAKEN") {
+
+            // Konflik terdeteksi oleh backend saat
+            // melakukan validasi akhir pemesanan.
+            const message =
+                "One or more selected units are no longer " +
+                "available for this rental period. " +
+                "Your booking could not be completed. " +
+                "Please review your cart.";
+
+            showMessage(message);
+
+            if (window.Popup) {
+                void window.Popup.error(
+                    message,
+                    "Booking Conflict"
+                );
+            }
+
+        } else if (error.code === "CART_UNAVAILABLE") {
+
+            // Device tidak tersedia ketika keranjang
+            // divalidasi ulang sebelum request checkout.
+            showMessage(error.message);
+
+            if (window.Popup) {
+                void window.Popup.warning(
+                    error.message,
+                    "Availability Changed"
+                );
             }
 
         } else {

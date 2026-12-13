@@ -139,21 +139,64 @@ $statusNote = match ($status) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
 
+
     <!-- Pengaturan ukuran halaman khusus receipt.
-         Tidak memengaruhi halaman laporan admin. -->
+        Tidak memengaruhi halaman laporan admin. -->
     <style>
+        /* Ukuran kertas khusus struk pembayaran */
+        @page {
+            size: 80mm 180mm;
+            margin: 0;
+        }
+
+        @page novaps-receipt {
+            size: 80mm 180mm;
+            margin: 0;
+        }
+
         @media print {
-            @page {
-                size: 80mm 180mm;
-                margin: 0;
+            /* Reset layout halaman website agar tidak
+            menghasilkan ruang kosong saat dicetak */
+            html,
+            body.receipt-page {
+                display: block !important;
+                width: 80mm !important;
+                min-width: 0 !important;
+                max-width: 80mm !important;
+
+                height: auto !important;
+                min-height: 0 !important;
+
+                margin: 0 !important;
+                padding: 0 !important;
+
+                background: white !important;
             }
 
-            html {
-                width: 80mm;
-                height: auto;
-                min-height: 0;
-                margin: 0;
-                padding: 0;
+            /* Menempatkan struk dari bagian atas halaman
+            dengan padding internal yang minimal */
+            body.receipt-page main.receipt {
+                display: block !important;
+                position: static !important;
+                box-sizing: border-box;
+
+                width: 80mm !important;
+                max-width: 80mm !important;
+
+                height: auto !important;
+                min-height: 0 !important;
+
+                margin: 0 !important;
+                padding: 3mm !important;
+
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+
+            /* Menyembunyikan tombol aksi saat dicetak */
+            .receipt-action {
+                display: none !important;
             }
         }
     </style>

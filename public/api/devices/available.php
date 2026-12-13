@@ -35,8 +35,11 @@
  *     "end_time": "2024-01-23T10:00:00+07:00",
  *     "duration_days": 3,
  *     "duration_hours": 72,
- *     "total": 5
- *   }
+ *     "total": 5,
+ *     "schedule_conflicts": {
+ *       "has_conflict": true,
+ *       "affected_units": 2
+ *     }
  * }
  *
  * BUSINESS LOGIC:
@@ -71,6 +74,15 @@
  *    - header('Cache-Control: no-store')
  *    - Ketersediaan real-time, jangan cache
  *
+ * 6. SCHEDULE CONFLICT METADATA:
+ *    - Menggunakan get_device_schedule_conflicts()
+ *      dari app/functions/devices.php.
+ *    - has_conflict: indikator adanya overlap jadwal rental.
+ *    - affected_units: jumlah device unik yang mengalami konflik.
+ *    - Digunakan frontend untuk notifikasi SweetAlert2.
+ *    - Tidak mengubah daftar device yang tersedia.
+ *    - Tidak mengekspos data pribadi customer lain.
+ *
  * ERROR CODES:
  * - 405 METHOD_NOT_ALLOWED
  * - 422 VALIDATION_ERROR (invalid format, duration, category)
@@ -87,7 +99,9 @@ declare(strict_types=1);
  * =====================
  * Memuat:
  * - bootstrap.php: Database ($pdo), helpers (json_response, json_error)
- * - functions/devices.php: get_available_devices()
+ * - functions/devices.php:
+ *   get_available_devices() dan
+ *   get_device_schedule_conflicts()
  * - functions/bookings.php: validate_scheduled_at() (untuk pre-order validation)
  */
 require __DIR__ . '/../../../app/includes/bootstrap.php';
@@ -253,17 +267,43 @@ try {
      *
      * RETURN: array of device objects (hanya yang benar-benar available)
      */
-    $devices = get_available_devices($pdo, $startTime, $endTime, $category);
+
+    $devices = get_available_devices(
+        $pdo,
+        $startTime,
+        $endTime,
+        $category
+    );
+
+    /**
+     * GET DEVICE SCHEDULE CONFLICTS
+     * =============================
+     * Menghitung jumlah device yang memiliki jadwal
+     * rental bertabrakan dengan periode pilihan customer.
+     *
+     * Menggunakan parameter waktu dan kategori yang sama
+     * dengan pengecekan ketersediaan device.
+     *
+     * Metadata digunakan untuk notifikasi frontend,
+     * bukan untuk menggantikan validasi booking.
+     */
+    $scheduleConflicts = get_device_schedule_conflicts(
+        $pdo,
+        $startTime,
+        $endTime,
+        $category
+    );
 
     /**
      * SUCCESS RESPONSE
      * ================
      * Status 200 OK.
-     * data: array devices yang available
-     * meta: info query untuk debugging/frontend (start_time, end_time, duration, total)
+     * data: array devices yang available.
+     * meta: informasi rentang waktu, durasi, jumlah device,
+     *       dan metadata konflik jadwal rental.
      *
-     * Format timestamp di meta: ISO 8601 dengan timezone offset (P)
-     * Contoh: 2024-01-20T10:00:00+07:00
+     * Format timestamp: ISO 8601 dengan timezone offset (P).
+     * Metadata konflik tidak mengubah struktur data device.
      */
     json_response([
         'success' => true,
@@ -274,6 +314,9 @@ try {
             'duration_days' => $durationDays,
             'duration_hours' => $durationHours,
             'total' => count($devices),
+
+            // Metadata untuk notifikasi konflik jadwal.
+            'schedule_conflicts' => $scheduleConflicts,
         ],
     ]);
 
