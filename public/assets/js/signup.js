@@ -149,7 +149,7 @@ function showPreview(file) {
         preview.style.display = "block";
         preview.style.width = "100%";
         preview.style.height = "100%";
-        preview.style.objectFit = "cover";
+        preview.style.objectFit = "contain";
 
         if (placeholder) {
             placeholder.classList.add("hidden");
