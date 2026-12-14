@@ -680,8 +680,18 @@ foreach(['PS3', 'PS4'] as $category) {
         class="group invisible fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-6 opacity-0 transition-all duration-200 data-open:visible data-open:opacity-100"
 >
     <div
-            class="w-full max-w-95 translate-y-4 scale-95 rounded-xl bg-white px-7 pb-7 pt-8 text-center transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
+            class="w-full max-w-95 translate-y-4 scale-95 rounded-xl bg-white px-7 pb-7 pt-8 text-center relative transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
     >
+        <button
+            type="button"
+            data-close
+            aria-label="Close"
+            style="position:absolute; top:12px; right:12px; z-index:10; width:32px; height:32px; border:none; background:transparent; color:#64748b; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; border-radius:50%;"
+        >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+        </button>
         <div
                 class="mx-auto mb-3.5 grid size-14 place-items-center rounded-full bg-indigo-100 text-indigo-500"
         >
@@ -705,19 +715,19 @@ foreach(['PS3', 'PS4'] as $category) {
         <p class="mb-5.5 text-slate-500">
             Please log in first before you place an order.
         </p>
-        <div class="flex gap-3">
-            <button
-                    type="button"
-                    data-close
-                    class="btn btn-ghost flex-1 px-0 py-2.75 text-base"
-            >
-                Cancel
-            </button>
+        <div class="mt-6 mb-5.5 flex flex-col gap-3 sm:flex-row">
             <a
-                    href="/pages/login.php"
-                    class="btn btn-indigo flex-1 px-0 py-2.75 text-base"
-            >Login</a
+                href="/pages/signup.php"
+                class="btn btn-ghost flex-1 px-0 py-2.75 text-base"
             >
+                Sign up
+            </a>
+            <a
+                href="/pages/login.php"
+                class="btn btn-indigo flex-1 px-0 py-2.75 text-base"
+            >
+                Login
+            </a>
         </div>
     </div>
 </div>
