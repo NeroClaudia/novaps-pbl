@@ -66,6 +66,7 @@ $staffName = htmlspecialchars(
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+    <link rel="stylesheet" href="<?= asset('/assets/css/admin-order-detail.css') ?>">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
@@ -150,78 +151,89 @@ $staffName = htmlspecialchars(
         </section>
       </main>
     </div>
-    <div
-      id="orderModal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="orderModalTitle"
-      aria-hidden="true"
-      class="group invisible fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 opacity-0 transition-all duration-200 data-open:visible data-open:opacity-100"
-    >
+
+      <!-- Order Detail Modal -->
       <div
-        class="max-h-[92vh] w-full max-w-145 translate-y-4 scale-95 overflow-y-auto rounded-xl bg-white p-6 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100"
+          id="orderModal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="orderModalTitle"
+          aria-hidden="true"
+          class="group invisible fixed inset-0 z-50
+                grid place-items-center bg-slate-950/60
+                p-4 opacity-0 transition-all duration-200
+                data-open:visible data-open:opacity-100"
       >
-        <div class="flex items-start justify-between gap-4">
-          <h2
-            id="orderModalTitle"
-            class="font-display text-xl font-bold text-black"
-          >
-            Order Detail
-          </h2>
-          <button
-            type="button"
-            data-close
-            aria-label="Close"
-            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-slate-500 transition-all duration-150 hover:scale-110 hover:bg-slate-100 hover:text-slate-900 active:scale-90"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
-        <div id="orderBody" class="mt-3"></div>
-        <div id="rejectBox" hidden class="mt-4 rounded-md bg-red-50 p-3">
-          <label
-            for="rejectReason"
-            class="mb-0.5 block text-sm font-medium text-red-800"
-            >Why is this order rejected?</label
-          >
-          <textarea
-            id="rejectReason"
-            rows="2"
-            maxlength="200"
-            placeholder="The customer will see this reason"
-            class="field-input h-auto resize-none py-2"
-          ></textarea>
-          <p
-            id="rejectError"
-            role="alert"
-            class="mt-0.5 text-[11px] text-red-600 empty:hidden"
-          ></p>
-          <button
-            type="button"
-            id="confirmReject"
-            class="btn mt-2 bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-          >
-            Confirm reject
-          </button>
-        </div>
-        <div
-          id="orderActions"
-          class="mt-5 flex flex-wrap justify-end gap-3"
-        ></div>
+          <div class="order-detail-dialog translate-y-4 scale-95 transition-transform duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] group-data-open:translate-y-0 group-data-open:scale-100">
+
+              <!-- Modal Header -->
+              <div class="order-detail-header">
+
+                  <h2 id="orderModalTitle" class="font-display font-bold">
+                      Order Detail
+                  </h2>
+
+                  <button
+                      type="button"
+                      data-close
+                      aria-label="Close"
+                      class="grid size-8 shrink-0 cursor-pointer
+                            place-items-center rounded-md
+                            text-slate-500 transition-all
+                            duration-150 hover:scale-110
+                            hover:bg-slate-100
+                            hover:text-slate-900 active:scale-90"
+                  >
+                      <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                      >
+                          <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                  </button>
+
+              </div>
+
+              <!-- Dynamic Order Content -->
+
+              <div id="orderBody" class="od-content"></div>
+
+              <!-- Rejection Form -->
+
+              <div id="rejectBox" hidden class="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+                  <label for="rejectReason" class="mb-1.5 block text-sm font-medium text-red-800">
+                      Why is this order rejected?
+                  </label>
+
+                  <textarea
+                      id="rejectReason"
+                      rows="2"
+                      maxlength="200"
+                      placeholder="The customer will see this reason"
+                      class="field-input h-auto resize-none py-2"
+                  ></textarea>
+
+                  <p id="rejectError" role="alert" class="mt-0.5 text-[11px] text-red-600 empty:hidden"></p>
+
+                  <button type="button" id="confirmReject" class="btn mt-2 bg-red-600 px-4 py-2 text-sm font-semibold text-white">
+                      Confirm reject
+                  </button>
+
+              </div>
+
+              <!-- Dynamic Order Actions -->
+
+              <div id="orderActions"></div>
+
+          </div>
       </div>
-    </div>
     <div
       id="toast"
       role="status"

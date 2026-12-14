@@ -2,6 +2,10 @@
 /**
  * @file devices.php
  * @description Fungsi-fungsi untuk mengelola data perangkat (PlayStation) dan ketersediaan rental.
+ * Pengembangan tambahan:
+ * - Deteksi konflik jadwal rental berdasarkan rentang waktu.
+ * - Penyediaan metadata konflik untuk notifikasi customer.
+ * - Mempertahankan aturan ketersediaan device yang sudah ada.
  *
  * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
  * @author NovaPS Team
@@ -237,6 +241,101 @@ function get_available_devices(PDO $pdo, DateTimeImmutable $startTime, DateTimeI
     }
 
     return $devices;
+}
+
+/**
+ * Menghitung jumlah perangkat yang mengalami konflik jadwal rental
+ * pada rentang waktu yang dipilih oleh customer.
+ *
+ * Digunakan untuk menyediakan metadata konflik pada Availability API
+ * dan menampilkan notifikasi di halaman Order Form.
+ *
+ * BUSINESS LOGIC:
+ * - Hanya menghitung device dengan status Available.
+ * - Menghitung device unik agar tidak terjadi double counting.
+ * - Memeriksa overlap menggunakan interval [start_time, end_time).
+ * - Mengabaikan booking yang sudah dibatalkan.
+ * - Mengabaikan pembayaran yang expired, rejected, atau cancelled.
+ * - Mendukung filter kategori PS3 dan PS4.
+ * - Tidak mengembalikan informasi pribadi customer lain.
+ *
+ * @param PDO $pdo Koneksi database.
+ * @param DateTimeImmutable $startTime Waktu mulai sewa.
+ * @param DateTimeImmutable $endTime Waktu selesai sewa.
+ * @param string|null $category Filter kategori opsional.
+ * @return array Metadata konflik jadwal rental.
+ */
+function get_device_schedule_conflicts(
+    PDO $pdo,
+    DateTimeImmutable $startTime,
+    DateTimeImmutable $endTime,
+    ?string $category = null
+): array {
+    // Persiapkan parameter waktu untuk prepared statement.
+    $params = [
+        'start_time' => $startTime->format('Y-m-d H:i:sP'),
+        'end_time' => $endTime->format('Y-m-d H:i:sP'),
+    ];
+
+    $categoryFilter = '';
+
+    // Tambahkan filter kategori jika diberikan.
+    if ($category !== null) {
+        $categoryFilter = 'AND d.category = :category';
+        $params['category'] = $category;
+    }
+
+    // Hitung device unik yang memiliki jadwal rental bertabrakan.
+    $query = $pdo->prepare(
+        "SELECT
+            COUNT(DISTINCT d.device_id) AS affected_units
+         FROM device d
+         JOIN v_rental r
+             ON r.device_id = d.device_id
+         JOIN booking b
+             ON b.booking_id = r.booking_id
+         JOIN payment p
+             ON p.booking_id = b.booking_id
+         WHERE d.status = 'Available'
+           {$categoryFilter}
+
+           -- Hanya rental yang masih aktif atau terreservasi.
+           AND r.rental_status IN (
+               'Booked', 'Rented', 'Overdue'
+           )
+
+           -- Abaikan pembayaran yang tidak lagi valid.
+           AND p.payment_status IN (
+               'Pending', 'AwaitingVerification', 'Paid'
+           )
+
+           -- Periksa masa berlaku pembayaran Pending.
+           AND (
+               p.payment_status <> 'Pending'
+               OR p.payment_expires_at IS NULL
+               OR p.payment_expires_at > statement_timestamp()
+           )
+
+           -- Abaikan booking yang sudah dibatalkan.
+           AND b.fulfillment_status <> 'Cancelled'
+
+           -- Deteksi overlap pada rentang waktu rental.
+           AND r.start_time <
+               CAST(:end_time AS TIMESTAMPTZ)
+
+           AND r.end_time >
+               CAST(:start_time AS TIMESTAMPTZ)"
+    );
+
+    $query->execute($params);
+
+    $affectedUnits = (int) $query->fetchColumn();
+
+    // Kembalikan metadata tanpa informasi sensitif customer.
+    return [
+        'has_conflict' => $affectedUnits > 0,
+        'affected_units' => $affectedUnits,
+    ];
 }
 
 /**

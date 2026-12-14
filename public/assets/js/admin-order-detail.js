@@ -67,15 +67,147 @@ window.NovaOrderDetail = (() => {
   const modalBody = el("orderBody");
   const modalActions = el("orderActions");
 
+
+  /* ========================================
+     Order Detail - UI Helpers
+     ======================================== */
+
+  function createElement(tag, className = "", content = null) {
+    const element = document.createElement(tag);
+
+    if (className) {
+      element.className = className;
+    }
+
+    if (content !== null) {
+      element.textContent = String(content);
+    }
+
+    return element;
+  }
+
+  function createCard(title, extraClass = "") {
+    const section = createElement(
+      "section",
+      `od-card ${extraClass}`.trim()
+    );
+
+    const heading = createElement(
+      "h3",
+      "od-card-title",
+      title
+    );
+
+    section.appendChild(heading);
+
+    return section;
+  }
+
+  function createStatusBadge(status) {
+    const statusColors = {
+      Pending: "neutral",
+      PendingPayment: "neutral",
+      AwaitingVerification: "warning",
+      Confirmed: "info",
+      Booked: "info",
+      Shipped: "delivery",
+      Paid: "success",
+      Complete: "success",
+      Rented: "success",
+      Verified: "success",
+      Approved: "success",
+      Rejected: "danger",
+      Cancelled: "danger",
+      Expired: "danger",
+      Overdue: "danger",
+      Returned: "neutral",
+      Missing: "neutral",
+      NotRequired: "neutral",
+      UnderReview: "warning",
+      Refunded: "success"
+    };
+
+    const statusLabels = {
+      PendingPayment: "Pending Payment",
+      AwaitingVerification: "Awaiting Verification",
+      NotRequired: "Not Required",
+      UnderReview: "Under Review",
+      Missing: "Not Uploaded"
+    };
+
+    const value = String(status || "Unknown");
+
+    const color = Object.hasOwn(statusColors, value)
+      ? statusColors[value]
+      : "neutral";
+
+    const label = Object.hasOwn(statusLabels, value)
+      ? statusLabels[value]
+      : value;
+
+    return createElement(
+      "span",
+      `od-badge od-badge--${color}`,
+      label
+    );
+  }
+
   function addDetailRow(parent, label, value) {
-    const row = document.createElement("p");
-    row.className = "mb-2 text-sm text-slate-700";
+    const row = createElement("div", "od-detail-row");
 
-    const name = document.createElement("strong");
-    name.textContent = `${label}: `;
+    const name = createElement(
+      "span",
+      "od-detail-label",
+      label
+    );
 
-    row.append(name, document.createTextNode(String(value ?? "—")));
+    const detail = createElement(
+      "span",
+      "od-detail-value"
+    );
+
+    if (value instanceof Node) {
+      detail.appendChild(value);
+    } else {
+      detail.textContent = String(value ?? "—");
+    }
+
+    row.append(name, detail);
     parent.appendChild(row);
+
+    return row;
+  }
+
+  function createStatusCard(label, status, description = null) {
+    const card = createElement("div", "od-status-card");
+
+    card.append(
+      createElement("span", "od-status-label", label),
+      createStatusBadge(status)
+    );
+
+    if (description) {
+      card.appendChild(
+        createElement("span", "od-eyebrow", description)
+      );
+    }
+
+    return card;
+  }
+
+  function createAlert(title, message, type = "danger") {
+    const className = type === "warning"
+      ? "od-alert od-alert--warning"
+      : "od-alert";
+
+    const alert = createElement("div", className);
+
+    alert.append(
+      createElement("strong", "od-alert-title", title),
+      createElement("p", "", message)
+    );
+
+    return alert;
   }
 
   function normalizeWhatsAppNumber(phone) {
@@ -94,40 +226,340 @@ window.NovaOrderDetail = (() => {
     return number;
   }
 
+
   function addPhoneRow(parent, phone) {
-      const row = document.createElement("p");
-      row.className = "mb-2 text-sm text-slate-700";
+    addDetailRow(
+      parent,
+      "Phone Number",
+      phone || "—"
+    );
 
-      const label = document.createElement("strong");
-      label.textContent = "Telepon: ";
+    const whatsappNumber = normalizeWhatsAppNumber(phone);
 
-      row.append(
-          label,
-          document.createTextNode(String(phone || "—"))
+    if (!whatsappNumber) {
+      return;
+    }
+
+    const link = createElement(
+      "a",
+      "od-whatsapp",
+      "Chat WhatsApp"
+    );
+
+    link.href = `https://wa.me/${whatsappNumber}`;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = "Hubungi customer melalui WhatsApp";
+
+    parent.appendChild(link);
+  }
+
+
+  /* ========================================
+     Order Detail - Section Renderers
+     ======================================== */
+
+  function renderBookingOverview(booking) {
+    const overview = createElement("div", "od-overview");
+
+    const reference = createElement("div");
+
+    reference.append(
+      createElement(
+        "p",
+        "od-eyebrow",
+        "Booking Reference"
+      ),
+      createElement(
+        "p",
+        "od-booking-code",
+        `#${booking.booking_code || "—"}`
+      )
+    );
+
+    const type = createElement(
+      "span",
+      "od-badge od-badge--info",
+      booking.scheduled_at ? "Pre-order" : "Rent Now"
+    );
+
+    overview.append(reference, type);
+
+    return overview;
+  }
+
+  function renderBookingStatuses(booking) {
+    const grid = createElement("div", "od-status-grid");
+
+    grid.append(
+      createStatusCard(
+        "Payment Status",
+        booking.payment?.status,
+        booking.payment?.method || "—"
+      ),
+      createStatusCard(
+        "Fulfillment Status",
+        booking.fulfillment_status
+      )
+    );
+
+    return grid;
+  }
+
+  function renderCustomerInformation(booking) {
+    const section = createCard("Customer Information");
+
+    const customer = booking.customer || {};
+
+    const identityStatus =
+      customer.identity_status || "Missing";
+
+    section.append(
+      createElement(
+        "p",
+        "od-customer-name",
+        customer.full_name || "—"
+      )
+    );
+
+    addDetailRow(
+      section,
+      "Identity Status",
+      createStatusBadge(identityStatus)
+    );
+
+    addPhoneRow(section, customer.phone);
+
+    return section;
+  }
+
+  function renderRentalItems(booking) {
+    const section = createCard("Rental Items");
+
+    const items = booking.items || [];
+
+    section.appendChild(
+      createElement(
+        "p",
+        "od-eyebrow",
+        `${items.length} unit(s)`
+      )
+    );
+
+    if (items.length === 0) {
+      section.appendChild(
+        createElement(
+          "p",
+          "od-payment-note",
+          "No rental items available."
+        )
       );
 
-      const whatsappNumber = normalizeWhatsAppNumber(phone);
+      return section;
+    }
 
-      if (whatsappNumber) {
-          const link = document.createElement("a");
+    for (const item of items) {
+      const row = createElement("div", "od-item");
 
-          link.href = `https://wa.me/${whatsappNumber}`;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
+      const icon = createElement(
+        "div",
+        "od-item-icon"
+      );
 
-          link.className =
-              "text-green-600 font-medium underline underline-offset-2";
+      // Static SVG icon, not database content.
+      icon.innerHTML = `
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect
+            x="2"
+            y="6"
+            width="20"
+            height="12"
+            rx="3"
+          />
+          <path d="M6 12h4M8 10v4"/>
+          <circle cx="15.5" cy="11" r=".6"/>
+          <circle cx="17.5" cy="13" r=".6"/>
+        </svg>
+      `;
 
-          link.textContent = "Chat WhatsApp";
-          link.title = "Hubungi customer melalui WhatsApp";
+      const information = createElement(
+        "div",
+        "od-item-info"
+      );
 
-          row.append(
-              document.createTextNode(" · "),
-              link
-          );
-      }
+      information.append(
+        createElement(
+          "p",
+          "od-item-name",
+          item.device_name || "Unknown Device"
+        ),
+        createElement(
+          "p",
+          "od-item-duration",
+          `Rental duration: ${item.duration_days ?? "—"} day(s)`
+        ),
+        createStatusBadge(item.rental_status)
+      );
 
-      parent.appendChild(row);
+      const price = createElement(
+        "span",
+        "od-item-price",
+        rupiah(item.total_cost)
+      );
+
+      row.append(icon, information, price);
+
+      section.appendChild(row);
+    }
+
+    return section;
+  }
+
+  function renderDeliveryInformation(booking) {
+    const section = createCard("Delivery Information");
+
+    addDetailRow(
+      section,
+      "Scheduled Delivery",
+      booking.scheduled_at
+        ? formatSchedule(booking.scheduled_at)
+        : "As soon as possible"
+    );
+
+    addDetailRow(
+      section,
+      "Delivery Address",
+      booking.address_snapshot
+    );
+
+    if (booking.additional_notes) {
+      addDetailRow(
+        section,
+        "Additional Notes",
+        booking.additional_notes
+      );
+    }
+
+    if (booking.delivery_distance_meters != null) {
+      addDetailRow(
+        section,
+        "Estimated Distance",
+        `${(
+          Number(booking.delivery_distance_meters) / 1000
+        ).toFixed(2)} km`
+      );
+    }
+
+    if (booking.delivery_duration_seconds != null) {
+      const travelMinutes = Math.ceil(
+        Number(booking.delivery_duration_seconds) / 60
+      );
+
+      addDetailRow(
+        section,
+        "Estimated Travel Time",
+        `~${travelMinutes} minutes`
+      );
+    }
+
+    if (booking.shipped_at) {
+      addDetailRow(
+        section,
+        "Dispatched At",
+        formatSchedule(booking.shipped_at)
+      );
+    }
+
+    if (booking.completed_at) {
+      addDetailRow(
+        section,
+        "Delivered At",
+        formatSchedule(booking.completed_at)
+      );
+    }
+
+    renderDeliveryMap(booking, section);
+
+    return section;
+  }
+
+  function renderPaymentSummary(booking) {
+    const section = createCard(
+      "Payment Summary",
+      "od-payment-summary"
+    );
+
+    addDetailRow(
+      section,
+      "Payment Method",
+      booking.payment?.method
+    );
+
+    addDetailRow(
+      section,
+      "Rental Subtotal",
+      rupiah(booking.rental_subtotal)
+    );
+
+    addDetailRow(
+      section,
+      "Delivery Fee",
+      rupiah(booking.shipping_cost)
+    );
+
+    const total = createElement(
+      "div",
+      "od-payment-total"
+    );
+
+    total.append(
+      createElement(
+        "span",
+        "od-total-label",
+        "Order Total"
+      ),
+      createElement(
+        "span",
+        "od-total-value",
+        rupiah(booking.total_cost)
+      )
+    );
+
+    section.appendChild(total);
+
+    const paymentStatus = booking.payment?.status;
+
+    const paymentNotes = {
+      Pending: "Payment has not been completed.",
+      AwaitingVerification: "Waiting for payment verification.",
+      Paid: "Payment has been verified.",
+      Rejected: "Payment was rejected.",
+      Expired: "The payment period has expired.",
+      Cancelled: "Payment was cancelled."
+    };
+
+    const note = Object.hasOwn(
+      paymentNotes,
+      paymentStatus
+    )
+      ? paymentNotes[paymentStatus]
+      : "Check the current payment status.";
+
+    section.appendChild(
+      createElement("p", "od-payment-note", note)
+    );
+
+    return section;
   }
 
   function createDocumentViewer({
@@ -137,10 +569,10 @@ window.NovaOrderDetail = (() => {
   }) {
     const section = document.createElement("section");
     section.className =
-      "mt-4 rounded-lg border border-slate-200 p-3";
+      "od-document";
 
     const heading = document.createElement("h3");
-    heading.className = "mb-2 font-semibold";
+    heading.className = "od-card-title";
     heading.textContent = title;
 
     const status = document.createElement("p");
@@ -324,19 +756,21 @@ window.NovaOrderDetail = (() => {
       modalActions.appendChild(panel);
   }
 
-  function renderDeliveryMap(booking) {
+
+  function renderDeliveryMap(booking, parent) {
     destroyDeliveryMap();
 
     const latitude = booking.delivery_latitude;
     const longitude = booking.delivery_longitude;
 
-    // Booking dengan alamat manual tidak memiliki pin.
-    if (latitude === null || longitude === null) {
+    // Manual delivery address without a map pin.
+    if (latitude == null || longitude == null) {
       addDetailRow(
-        modalBody,
-        "Titik lokasi",
-        "Tidak ada pin peta. Gunakan alamat pengiriman."
+        parent,
+        "Delivery Location",
+        "Use the delivery address."
       );
+
       return;
     }
 
@@ -350,74 +784,124 @@ window.NovaOrderDetail = (() => {
       lng < -180 || lng > 180
     ) {
       addDetailRow(
-        modalBody,
-        "Titik lokasi",
-        "Koordinat tidak valid."
+        parent,
+        "Delivery Location",
+        "Invalid coordinates."
       );
+
       return;
     }
 
-    const section = document.createElement("section");
-    section.className = "mt-4";
+    const details = createElement(
+      "details",
+      "od-map-details"
+    );
 
-    const heading = document.createElement("h3");
-    heading.className = "mb-2 font-semibold";
-    heading.textContent = "Titik Pengiriman Customer";
+    const summary = createElement(
+      "summary",
+      "od-map-toggle",
+      "View Delivery Map"
+    );
 
-    const mapElement = document.createElement("div");
-    mapElement.className = "admin-delivery-map";
+    const content = createElement(
+      "div",
+      "od-map-content"
+    );
 
-    const coordinates = document.createElement("p");
-    coordinates.className = "mt-2 text-xs text-slate-500";
-    coordinates.textContent =
-      `Latitude: ${lat.toFixed(7)}, Longitude: ${lng.toFixed(7)}`;
+    const mapElement = createElement(
+      "div",
+      "admin-delivery-map"
+    );
 
-    const mapLink = document.createElement("a");
-    mapLink.className =
-      "mt-2 inline-block text-sm text-blue-600 underline";
+    const coordinates = createElement(
+      "p",
+      "od-map-coordinates",
+      `Latitude: ${lat.toFixed(7)}, ` +
+      `Longitude: ${lng.toFixed(7)}`
+    );
+
+    const mapLink = createElement(
+      "a",
+      "od-map-link",
+      "Open in OpenStreetMap"
+    );
 
     mapLink.href =
-      `https://www.openstreetmap.org/` +
+      "https://www.openstreetmap.org/" +
       `?mlat=${encodeURIComponent(lat)}` +
       `&mlon=${encodeURIComponent(lng)}` +
       `#map=17/${lat}/${lng}`;
 
     mapLink.target = "_blank";
     mapLink.rel = "noopener noreferrer";
-    mapLink.textContent = "Buka lokasi di OpenStreetMap";
 
-    section.append(heading, mapElement, coordinates, mapLink);
-    modalBody.appendChild(section);
+    content.append(
+      mapElement,
+      coordinates,
+      mapLink
+    );
 
-    if (typeof L === "undefined") {
-      const message = document.createElement("p");
-      message.textContent = "Peta gagal dimuat.";
-      section.appendChild(message);
-      return;
-    }
+    details.append(summary, content);
+    parent.appendChild(details);
 
-    deliveryMap = L.map(mapElement, {
-      scrollWheelZoom: false
-    }).setView([lat, lng], 17);
+    let initialized = false;
+    let localMap = null;
 
-    L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">' +
-          'OpenStreetMap contributors</a>'
+    details.addEventListener("toggle", () => {
+      summary.textContent = details.open
+        ? "Hide Delivery Map"
+        : "View Delivery Map";
+
+      if (
+        !details.open ||
+        !details.isConnected ||
+        !modal.hasAttribute("data-open")
+      ) {
+        return;
       }
-    ).addTo(deliveryMap);
 
-    L.marker([lat, lng])
-      .addTo(deliveryMap)
-      .bindPopup("Tujuan pengiriman NovaPS");
+      if (!initialized) {
+        if (typeof L === "undefined") {
+          mapElement.textContent =
+            "Map could not be loaded. Use the link below.";
 
-    // Modal harus terlihat sebelum Leaflet menghitung ukuran.
-    requestAnimationFrame(() => {
+          initialized = true;
+          return;
+        }
+
+        localMap = L.map(mapElement, {
+          scrollWheelZoom: false
+        }).setView([lat, lng], 17);
+
+        deliveryMap = localMap;
+
+        L.tileLayer(
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          {
+            maxZoom: 19,
+            attribution:
+              '&copy; <a href="https://www.openstreetmap.org/copyright">' +
+              'OpenStreetMap contributors</a>'
+          }
+        ).addTo(localMap);
+
+        L.marker([lat, lng])
+          .addTo(localMap)
+          .bindPopup("NovaPS Delivery Destination");
+
+        initialized = true;
+      }
+
+      // Recalculate map dimensions after opening.
       requestAnimationFrame(() => {
-        deliveryMap?.invalidateSize();
+        if (
+          details.open &&
+          details.isConnected &&
+          localMap &&
+          deliveryMap === localMap
+        ) {
+          localMap.invalidateSize();
+        }
       });
     });
   }
@@ -534,205 +1018,126 @@ function renderDeliveryAction(booking) {
     modalActions.appendChild(button);
 }
 
+
+  /* ========================================
+     Order Detail - Main Controller
+     ======================================== */
+
   async function openBooking(bookingId) {
     const result = await getJSON(
       `bookings/detail.php?booking_id=${encodeURIComponent(bookingId)}`
     );
 
     const booking = result.data;
+
+    // Clean up the previous order.
+    destroyDeliveryMap();
+
     modalBody.replaceChildren();
     modalActions.replaceChildren();
 
-    addDetailRow(modalBody, "Booking", booking.booking_code);
+    /* Booking overview */
 
-      addDetailRow(
-      modalBody,
-      "Booking Type",
-      booking.scheduled_at
-          ? "Pre-order"
-          : "Rent Now"
-      );
-
-      addDetailRow(
-          modalBody,
-          "Scheduled Delivery",
-          booking.scheduled_at
-              ? formatSchedule(booking.scheduled_at)
-              : "As soon as possible"
-      );
-
-    addDetailRow(
-        modalBody,
-        "Customer",
-        booking.customer?.full_name
+    modalBody.appendChild(
+      renderBookingOverview(booking)
     );
 
-    addPhoneRow(
-        modalBody,
-        booking.customer?.phone
+    /* Cancellation or rejection notice */
+
+    if (booking.cancel_reason) {
+      const title =
+        booking.fulfillment_status === "Cancelled"
+          ? "Order Cancelled"
+          : "Rejection / Cancellation Reason";
+
+      modalBody.appendChild(
+        createAlert(
+          title,
+          booking.cancel_reason
+        )
+      );
+    }
+
+    /* Transaction statuses */
+
+    modalBody.appendChild(
+      renderBookingStatuses(booking)
     );
 
-  const identityStatus =
-      booking.customer?.identity_status || "Missing";
+    /* Identity verification notice */
 
-  const identityVerified =
+    const identityVerified =
       booking.verification?.identity_verified === true;
 
-  const identityLabels = {
-      Verified: "Verified",
-      Pending: "Pending Verification",
-      Rejected: "Rejected",
-      Missing: "Not Uploaded"
-  };
+    if (
+      !identityVerified &&
+      booking.fulfillment_status === "Pending"
+    ) {
+      const notice = createAlert(
+        "Identity Verification Required",
+        "Customer identity must be verified before " +
+        "this order can be approved.",
+        "warning"
+      );
 
-  addDetailRow(
-      modalBody,
-      "Identity Status",
-      identityLabels[identityStatus] || "Unknown"
-  );
-
-  if (!identityVerified && booking.fulfillment_status === "Pending") {
-      const notice = document.createElement("div");
-
-      notice.className =
-          "mb-3 rounded-lg border border-amber-200 " +
-          "bg-amber-50 p-3 text-sm text-amber-800";
-
-      const description = document.createElement("p");
-
-      description.textContent =
-          "Customer identity must be verified before " +
-          "this order can be approved.";
-
-      const link = document.createElement("a");
+      const link = createElement(
+        "a",
+        "od-map-link",
+        "Go to Manage Users"
+      );
 
       link.href = "/admin/users.php";
 
-      link.className =
-          "mt-2 inline-block font-semibold underline";
-
-      link.textContent = "Go to Manage Users";
-
-      notice.append(description, link);
+      notice.appendChild(link);
 
       modalBody.appendChild(notice);
-  }
-
-    addDetailRow(
-        modalBody,
-        "Alamat pengiriman",
-        booking.address_snapshot
-    );
-    
-    if (booking.additional_notes) {
-      addDetailRow(
-        modalBody,
-        "Additional Notes",
-        booking.additional_notes
-      );
-    }
-  
-    renderDeliveryMap(booking);
-
-    if (booking.delivery_distance_meters != null) {
-        addDetailRow(
-            modalBody,
-            "Estimasi Jarak",
-            `${(
-                Number(booking.delivery_distance_meters) / 1000
-            ).toFixed(2)} km`
-        );
     }
 
-    if (booking.delivery_duration_seconds != null) {
-        const travelMinutes = Math.ceil(
-            Number(booking.delivery_duration_seconds) / 60
-        );
+    /* Responsive content layout */
 
-        addDetailRow(
-            modalBody,
-            "Estimasi Perjalanan",
-            `~${travelMinutes} menit`
-        );
-    }
-
-    addDetailRow(
-      modalBody,
-      "Pembayaran",
-      `${booking.payment?.method} / ${booking.payment?.status}`
-    );
-    addDetailRow(
-      modalBody,
-      "Pengiriman",
-      booking.fulfillment_status
+    const layout = createElement(
+      "div",
+      "od-layout"
     );
 
-    if (booking.shipped_at) {
-    addDetailRow(
-        modalBody,
-        "Dispatched At",
-        formatSchedule(booking.shipped_at)
-      );
-    }
-
-    if (booking.completed_at) {
-        addDetailRow(
-            modalBody,
-            "Delivered At",
-            formatSchedule(booking.completed_at)
-        );
-    }
-    
-    addDetailRow(
-        modalBody,
-        "Subtotal Rental",
-        rupiah(booking.rental_subtotal)
+    const leftColumn = createElement(
+      "div",
+      "od-column"
     );
 
-    addDetailRow(
-        modalBody,
-        "Ongkos Kirim",
-        rupiah(booking.shipping_cost)
+    const rightColumn = createElement(
+      "div",
+      "od-column"
     );
 
-    addDetailRow(
-        modalBody,
-        "Total Pembayaran",
-        rupiah(booking.total_cost)
+    /* Left column */
+
+    leftColumn.append(
+      renderCustomerInformation(booking),
+      renderRentalItems(booking),
+      renderDeliveryInformation(booking)
     );
 
-    if (booking.cancel_reason) {
-      addDetailRow(
-        modalBody,
-        "Alasan Penolakan / Pembatalan",
-        booking.cancel_reason
-      );
-    }
+    /* Right column */
 
-    const heading = document.createElement("h3");
-    heading.className = "mt-4 mb-2 font-semibold";
-    heading.textContent = "Perangkat";
-    modalBody.appendChild(heading);
+    rightColumn.appendChild(
+      renderPaymentSummary(booking)
+    );
 
-    for (const item of booking.items || []) {
-      addDetailRow(
-        modalBody,
-        item.device_name,
-        `${item.duration_days} hari - ` +
-        `${item.rental_status} - ${rupiah(item.total_cost)}`
-      );
-    }
+    /* Payment proof */
 
-    // Bukti pembayaran, hanya wajib untuk QRIS.
-    const isQRIS = booking.payment?.method === "QRIS";
+    const isQRIS =
+      booking.payment?.method === "QRIS";
 
     const paymentDocument = isQRIS
       ? createDocumentViewer({
-          title: "Bukti Pembayaran QRIS",
+          title: "Payment Proof (QRIS)",
           url:
             `${API}/bookings/payment-proof.php` +
             `?booking_id=${encodeURIComponent(booking.booking_id)}`,
-          available: Boolean(booking.payment?.proof_uploaded)
+          available: Boolean(
+            booking.payment?.proof_uploaded
+          )
         })
       : {
           section: document.createElement("div"),
@@ -740,18 +1145,38 @@ function renderDeliveryAction(booking) {
         };
 
     if (isQRIS) {
-      modalBody.appendChild(paymentDocument.section);
-    } else {
-      addDetailRow(
-        modalBody,
-        "Pembayaran Cash",
-        "Admin wajib memastikan pembayaran telah diterima."
+      rightColumn.appendChild(
+        paymentDocument.section
       );
+    } else {
+      const cashSection = createCard(
+        "Cash Payment"
+      );
+
+      cashSection.appendChild(
+        createElement(
+          "p",
+          "od-payment-note",
+          "Admin must confirm that payment " +
+          "has been received."
+        )
+      );
+
+      rightColumn.appendChild(cashSection);
     }
 
+    layout.append(
+      leftColumn,
+      rightColumn
+    );
+
+    modalBody.appendChild(layout);
+
+    /* Existing business actions */
+
     renderVerificationAction(
-        booking,
-        paymentDocument
+      booking,
+      paymentDocument
     );
 
     renderShippingAction(booking);
@@ -759,12 +1184,11 @@ function renderDeliveryAction(booking) {
     renderRejectAction(booking);
     renderRefundAction(booking);
 
-    // Pada tahap ini modal masih read-only.
-    // Verifikasi dan deliver disambungkan setelah UI diuji.
+    /* Open modal */
+
     modal.setAttribute("data-open", "");
     modal.setAttribute("aria-hidden", "false");
   }
-
 
 function renderRefundAction(booking) {
     if (!booking.verification?.can_manage_refund) {

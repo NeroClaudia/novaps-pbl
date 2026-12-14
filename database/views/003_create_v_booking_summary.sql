@@ -21,12 +21,12 @@ SELECT
     COALESCE(r.total_units, 0) AS total_units
 
 FROM booking b
-JOIN payment p ON p.booking_id = b.booking_id
-LEFT JOIN (
-    SELECT
-        booking_id,
-        SUM(total_cost) AS rental_subtotal,
-        COUNT(*) AS total_units
-    FROM v_rental
-    GROUP BY booking_id
-) r ON r.booking_id = b.booking_id;
+    JOIN payment p ON p.booking_id = b.booking_id
+    LEFT JOIN (
+        SELECT
+            booking_id,
+            SUM(total_cost) AS rental_subtotal,
+            COUNT(*) AS total_units
+        FROM v_rental
+        GROUP BY booking_id
+    ) r ON r.booking_id = b.booking_id;

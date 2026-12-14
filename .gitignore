@@ -6,6 +6,7 @@
 # IDE dan sistem operasi
 .idea/
 .DS_Store
+.vscode
 
 # Logs
 *.log

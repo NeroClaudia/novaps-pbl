@@ -19,8 +19,8 @@ CREATE TABLE rental_extension (
     CONSTRAINT chk_extension_review CHECK (
         (
             status IN ('Approved', 'Rejected')
-            AND reviewed_at IS NOT NULL
-            AND reviewed_by IS NOT NULL
+                AND reviewed_at IS NOT NULL
+                AND reviewed_by IS NOT NULL
         )
         OR
         (

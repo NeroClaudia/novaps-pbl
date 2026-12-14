@@ -5,6 +5,10 @@
  *              1. Receipt (Struk) - ukuran khusus 80mm x 180mm (thermal printer)
  *              2. Admin Reports (Laporan) - ukuran A4 portrait
  *              Dirancang untuk hasil cetak mulus tanpa elemen UI yang tidak perlu.
+ *
+ *              Receipt menggunakan layout compact dengan ukuran font,
+ *              margin, padding, dan jarak antarbaris yang lebih kecil
+ *              untuk menghemat ruang cetak tanpa menghilangkan informasi.
  */
 
 /* ========================================
@@ -13,20 +17,32 @@
 
 /* Page definition untuk struk pembayaran */
 @page novaps-receipt {
-  /* Ukuran kertas 80mm lebar x
-   * margin 4mm untuk hasil cetak sempurna di printer termal */
+  /* Ukuran halaman khusus printer termal
+   * dengan margin minimal untuk mengurangi ruang kosong */
   size: 80mm 180mm;
-  margin: 4mm;
+  margin: 0;
 }
 
 @media print {
   .receipt-page {
-    /* Page yang dituju untuk struk dengan width 100% dan background putih */
+    /* Menggunakan halaman khusus struk pembayaran */
     page: novaps-receipt;
+
+    /* Reset ukuran dan spacing halaman website
+     * agar tidak memengaruhi hasil pencetakan */
+    display: block;
     width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+
     margin: 0;
     padding: 0;
     background: white;
+
+    /* Ukuran font dasar untuk struk compact */
+    font-size: 9pt;
+    line-height: 1.3;
 
     /* Mempertahankan warna pada output cetak */
     print-color-adjust: exact;
@@ -34,21 +50,155 @@
   }
 
   .receipt-page .receipt {
-    /* Container struk utama dengan max-width 72mm untuk leave margin */
-    width: 100%;
-    max-width: 72mm;
-    margin: 0 auto;
-    padding: 0;
+    /* Container mengikuti lebar kertas termal
+     * dengan padding internal sebagai batas aman cetak */
+    display: block;
+    box-sizing: border-box;
 
-    /* Hilangkan border-radius dan box-shadow untuk tampilan cetak murni */
+    width: 80mm;
+    max-width: 100%;
+    min-height: 0;
+    height: auto;
+
+    margin: 0;
+    padding: 3mm;
+
+    /* Hilangkan dekorasi website saat dicetak */
+    border: 0;
     border-radius: 0;
     box-shadow: none;
   }
 
+  /* ----------------------------------------
+     Receipt Header
+     ---------------------------------------- */
+
+  .receipt-page .receipt header h1 {
+    /* Judul NovaPS dengan ukuran lebih kecil dan warna hitam
+     * agar sesuai dengan format struk printer termal */
+    margin: 0;
+    font-size: 18pt;
+    line-height: 1.2;
+    color: #000;
+  }
+
+  .receipt-page .receipt header p {
+    /* Subtitle PLAYSTATION RENTAL dan ORDER RECEIPT
+     * menggunakan jarak vertikal yang lebih rapat */
+    margin: 2px 0;
+    font-size: 8pt;
+    line-height: 1.3;
+  }
+
+  /* ----------------------------------------
+     Receipt Information
+     ---------------------------------------- */
+
   .receipt-page .receipt-row {
+    /* Mengurangi margin, gap, dan ukuran font antarbaris
+     * agar informasi transaksi lebih compact */
+    margin: 3px 0;
+    gap: 8px;
+    font-size: 9pt;
+    line-height: 1.3;
+
     /* Row struk dengan break-inside avoid untuk mencegah pemotongan */
     break-inside: avoid;
     overflow-wrap: anywhere;
+  }
+
+  .receipt-page .receipt-divider {
+    /* Garis pemisah antarbagian dengan margin vertikal
+     * yang lebih kecil untuk mengurangi ruang kosong */
+    margin: 6px 0;
+    border-color: #94a3b8;
+  }
+
+  /* ----------------------------------------
+     Rental Items
+     ---------------------------------------- */
+
+  .receipt-page .receipt-item {
+    /* Container setiap perangkat yang disewa dengan
+     * margin lebih kecil dan ukuran font yang konsisten */
+    margin: 5px 0;
+    font-size: 9pt;
+
+    /* Mencegah detail satu perangkat terpisah
+     * ke halaman cetak yang berbeda jika memungkinkan */
+    break-inside: avoid;
+  }
+
+  .receipt-page .receipt-item-description {
+    /* Informasi tambahan berupa durasi rental dan
+     * harga per hari dengan ukuran font sekunder */
+    margin-top: 2px;
+    font-size: 8pt;
+  }
+
+  /* ----------------------------------------
+     Order Total
+     ---------------------------------------- */
+
+  .receipt-page .receipt-total {
+    /* Total biaya tetap menggunakan font yang lebih besar
+     * dan tebal sebagai informasi finansial utama */
+    margin: 5px 0;
+    font-size: 11pt;
+    font-weight: 700;
+  }
+
+  /* ----------------------------------------
+     Payment Status
+     ---------------------------------------- */
+
+  .receipt-page .receipt-status {
+    /* Container status pembayaran dengan padding kecil
+     * untuk menghemat ruang pada hasil cetak */
+    padding: 6px;
+    font-size: 8pt;
+    line-height: 1.3;
+
+    /* Menggunakan border dan background putih
+     * agar lebih hemat tinta dan sesuai printer termal */
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: white;
+
+    /* Mencegah status dan keterangannya terpisah */
+    break-inside: avoid;
+  }
+
+  .receipt-page .receipt-status strong {
+    /* Label status pembayaran tetap lebih menonjol
+     * dibandingkan keterangan di bawahnya */
+    margin-bottom: 3px;
+    font-size: 9pt;
+  }
+
+  /* ----------------------------------------
+     Receipt Footer
+     ---------------------------------------- */
+
+  .receipt-page .receipt-footer {
+    /* Pesan terima kasih dan informasi penyimpanan struk
+     * dengan ukuran font dan jarak vertikal lebih kecil */
+    margin: 6px 0 0;
+    font-size: 8pt;
+    line-height: 1.3;
+
+    /* Menjaga pesan footer tetap berada dalam satu bagian */
+    break-inside: avoid;
+  }
+
+  /* ----------------------------------------
+     Print Visibility
+     ---------------------------------------- */
+
+  .receipt-page .receipt-action {
+    /* Menyembunyikan tombol Back to Order dan Print Receipt
+     * sebagai perlindungan tambahan selain utility print:hidden */
+    display: none !important;
   }
 }
 
