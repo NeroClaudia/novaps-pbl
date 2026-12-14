@@ -44,6 +44,7 @@
   const placeholder = form.querySelector(
     "[data-upload-placeholder]"
   );
+  const clearImageBtn = form.querySelector("[data-clear-image]");
 
   const fileName = form.querySelector(
     "[data-file-name]"
@@ -107,6 +108,10 @@
 
     upload.removeAttribute("data-has-image");
 
+    if (clearImageBtn) {
+      clearImageBtn.style.display = "none";
+    }
+
     if (fileName) {
       fileName.textContent = "";
     }
@@ -144,13 +149,17 @@ function showPreview(file) {
         preview.style.display = "block";
         preview.style.width = "100%";
         preview.style.height = "100%";
-        preview.style.objectFit = "contain";
+        preview.style.objectFit = "cover";
 
         if (placeholder) {
             placeholder.classList.add("hidden");
         }
 
         upload.setAttribute("data-has-image", "");
+
+        if (clearImageBtn) {
+            clearImageBtn.style.display = "flex";
+        }
     };
 
     preview.onerror = () => {
@@ -169,6 +178,21 @@ function showPreview(file) {
         fileName.textContent = file.name;
     }
 }
+
+  if (clearImageBtn) {
+    clearImageBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      clearPreview();
+
+      if (fields.identityFile) {
+        fields.identityFile.value = "";
+      }
+
+      showError(fields.identityFile, "");
+    });
+  }
 
   fields.identityFile.addEventListener(
     "change",
