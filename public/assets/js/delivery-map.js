@@ -1,9 +1,75 @@
 
-/*
- * NovaPS - Delivery Location Map
- * Leaflet + OpenStreetMap
+
+/**
+ * @file delivery-map.js
+ * @description NovaPS - Delivery Location Map
+ *
+ * Leaflet + OpenStreetMap.
  * Haversine shipping calculation.
  * Geoapify reverse geocoding.
+ *
+ * Mengelola pemilihan lokasi pengiriman customer
+ * melalui peta interaktif dan browser geolocation.
+ *
+ * Modul mengirim koordinat lokasi kepada backend
+ * PHP untuk memperoleh estimasi biaya pengiriman
+ * dan alamat hasil reverse geocoding.
+ *
+ * FEATURES:
+ * - Interactive delivery map.
+ * - Manual location selection.
+ * - Browser geolocation.
+ * - Draggable delivery marker.
+ * - Coordinate validation.
+ * - Reverse geocoding melalui backend.
+ * - Delivery distance and duration estimation.
+ * - Shipping cost estimation.
+ * - Store marker dan distance line.
+ * - Debounced delivery lookup.
+ * - Request cancellation menggunakan AbortController.
+ * - Pencegahan stale response.
+ * - Perlindungan alamat yang diedit secara manual.
+ * - Retry shipping calculation.
+ * - Clear delivery pin.
+ * - Sinkronisasi delivery state dengan order form.
+ *
+ * DEPENDENCIES:
+ * - Leaflet (window.L).
+ * - OpenStreetMap tile service.
+ * - Backend PHP delivery endpoints.
+ * - Geoapify melalui backend reverse geocoding.
+ *
+ * BACKEND ENDPOINTS:
+ * - POST /api/delivery/quote.php
+ * - POST /api/delivery/reverse-geocode.php
+ *
+ * CUSTOM EVENTS:
+ * - novaps:delivery-quote
+ *
+ * BROWSER APIs:
+ * - Geolocation API.
+ * - Fetch API.
+ * - AbortController.
+ * - CustomEvent.
+ * - setTimeout() dan clearTimeout().
+ *
+ * REQUEST CONFIGURATION:
+ * - Geolocation timeout   : 15000 ms.
+ * - Delivery quote timeout: 10000 ms.
+ * - Address lookup timeout: 12000 ms.
+ * - Delivery lookup delay : 400 ms.
+ *
+ * Catatan:
+ * Perhitungan jarak dan biaya pengiriman dilakukan
+ * melalui backend. Frontend menampilkan hasil
+ * estimasi yang diterima dari API.
+ *
+ * Estimasi jarak bukan hasil navigasi rute jalan
+ * secara langsung dan waktu perjalanan bersifat
+ * perkiraan.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
  */
 
 (() => {
@@ -132,6 +198,36 @@
         'Geoapify</a>'
     );
 
+
+    /**
+     * Delivery map dan asynchronous request state.
+     *
+     * marker:
+     * Marker lokasi pengiriman customer.
+     *
+     * locationRequest:
+     * Identifier untuk mengabaikan hasil geolocation
+     * yang sudah tidak sesuai dengan pilihan terbaru.
+     *
+     * deliveryRequest:
+     * Identifier untuk mengabaikan response quote
+     * dan reverse geocoding yang sudah tidak relevan.
+     *
+     * addressRevision:
+     * Versi perubahan alamat untuk melindungi
+     * alamat yang diedit selama proses lookup.
+     *
+     * lookupTimer:
+     * Timer penundaan request delivery lookup.
+     *
+     * quoteController dan addressController:
+     * AbortController untuk membatalkan request HTTP.
+     *
+     * storeMarker dan distanceLine:
+     * Elemen visual informasi pengiriman pada peta.
+     */
+
+
     let marker = null;
 
     // Prevent outdated geolocation results
@@ -176,6 +272,17 @@
         locateButton.replaceChildren(locateLabel);
     }
 
+    /**
+     * Mengatur loading state tombol geolocation.
+     *
+     * Tombol dinonaktifkan selama proses pencarian
+     * lokasi dan atribut aria-busy disinkronkan
+     * dengan status request.
+     *
+     * @param {boolean} isLocating Status pencarian lokasi.
+     * @returns {void}
+     */
+
     function setLocating(isLocating) {
         locateButton.disabled = isLocating;
 
@@ -188,6 +295,18 @@
             ? "Locating..."
             : "Use My Location";
     }
+
+    /**
+     * Membatalkan penggunaan hasil geolocation lama.
+     *
+     * Identifier request dinaikkan agar callback
+     * dari request sebelumnya tidak digunakan.
+     *
+     * Fungsi ini tidak menghentikan proses internal
+     * getCurrentPosition() pada browser.
+     *
+     * @returns {void}
+     */
 
     function cancelLocationRequest() {
         locationRequest++;
@@ -203,6 +322,17 @@
     function setStatus(message) {
         statusElement.textContent = message;
     }
+
+    /**
+     * Memberitahukan perubahan koordinat kepada
+     * feature script yang menggunakan delivery map.
+     *
+     * Event change dikirim pada input latitude
+     * dan longitude agar order form dapat
+     * mengevaluasi kembali kesiapan pengiriman.
+     *
+     * @returns {void}
+     */
 
     function notifyLocationChange() {
         latitudeInput.dispatchEvent(
@@ -223,11 +353,26 @@
    Delivery Quote & Address Lookup
    ======================================== */
 
-    async function requestDelivery(
-        endpoint,
-        coordinates,
-        signal
-    ) {
+    /**
+     * Mengirim koordinat lokasi ke endpoint delivery.
+     *
+     * Digunakan untuk mengambil estimasi pengiriman
+     * maupun alamat hasil reverse geocoding.
+     *
+     * Request menggunakan JSON payload, session cookie,
+     * dan AbortSignal untuk mendukung pembatalan.
+     *
+     * @param {string} endpoint Nama endpoint delivery.
+     * @param {Object} coordinates Koordinat pengiriman.
+     * @param {number} coordinates.delivery_latitude
+     * @param {number} coordinates.delivery_longitude
+     * @param {AbortSignal} signal Sinyal pembatalan request.
+     *
+     * @returns {Promise<Object>} Data dari response API.
+     * @throws {Error} Jika request atau response gagal.
+     */
+
+    async function requestDelivery(endpoint, coordinates, signal) {
         const response = await fetch(
             `/api/delivery/${endpoint}.php`,
             {
@@ -262,6 +407,17 @@
         return result.data;
     }
 
+    /**
+     * Mempublikasikan delivery quote kepada
+     * modul lain melalui custom event.
+     *
+     * Quote bernilai null digunakan untuk
+     * menginformasikan bahwa estimasi sebelumnya
+     * sudah tidak dapat digunakan.
+     *
+     * @param {Object|null} quote Estimasi pengiriman.
+     * @returns {void}
+     */
 
     function publishQuote(quote) {
         document.dispatchEvent(
@@ -285,6 +441,18 @@
         }
     }
 
+    /**
+     * Membatalkan proses delivery lookup sebelumnya.
+     *
+     * Identifier request diperbarui untuk mencegah
+     * response lama mengubah state terbaru.
+     *
+     * Timer lookup dibersihkan dan request quote
+     * serta reverse geocoding dibatalkan melalui
+     * AbortController apabila masih tersedia.
+     *
+     * @returns {void}
+     */
 
     function cancelDeliveryRequests() {
         deliveryRequest++;
@@ -300,6 +468,21 @@
         addressController = null;
     }
 
+    /**
+     * Mengembalikan tampilan estimasi pengiriman
+     * ke kondisi awal atau loading state.
+     *
+     * Informasi jarak, durasi, biaya, dan distance
+     * line sebelumnya dibersihkan.
+     *
+     * Quote null dipublikasikan agar order form
+     * tidak menggunakan estimasi lama.
+     *
+     * @param {string} [message="Select a location"]
+     *        Pesan status estimasi pengiriman.
+     *
+     * @returns {void}
+     */
 
     function resetDeliveryQuote(
         message = "Select a location"
@@ -422,11 +605,27 @@
         publishQuote(quote);
     }
 
+    /**
+     * Mengambil estimasi pengiriman dari backend PHP.
+     *
+     * Request memiliki timeout 10 detik dan dapat
+     * dibatalkan melalui AbortController.
+     *
+     * Response hanya digunakan apabila identifier
+     * request masih sesuai dengan lokasi terbaru.
+     *
+     * Jika estimasi gagal diperoleh, quote sebelumnya
+     * dibersihkan dan tombol retry ditampilkan.
+     *
+     * Timer timeout dan referensi controller
+     * dibersihkan setelah request selesai.
+     *
+     * @param {Object} coordinates Koordinat pengiriman.
+     * @param {number} requestId Identifier delivery request.
+     * @returns {Promise<void>}
+     */
 
-    async function loadDeliveryQuote(
-        coordinates,
-        requestId
-    ) {
+    async function loadDeliveryQuote(coordinates, requestId) {
         quoteController = new AbortController();
 
         const controller = quoteController;
@@ -473,6 +672,28 @@
         }
     }
 
+    /**
+     * Mengambil alamat berdasarkan koordinat lokasi
+     * melalui endpoint reverse geocoding.
+     *
+     * Backend menangani integrasi dengan Geoapify.
+     *
+     * Request memiliki timeout 12 detik dan dapat
+     * dibatalkan melalui AbortController.
+     *
+     * Alamat hasil lookup hanya diterapkan apabila:
+     * - Request masih sesuai dengan lokasi terbaru.
+     * - Customer belum mengubah alamat selama lookup.
+     * - Backend mengembalikan alamat yang tidak kosong.
+     *
+     * Jika lookup gagal, customer tetap dapat
+     * mengisi atau mengonfirmasi alamat secara manual.
+     *
+     * @param {Object} coordinates Koordinat pengiriman.
+     * @param {number} requestId Identifier delivery request.
+     * @param {number} revision Versi perubahan alamat.
+     * @returns {Promise<void>}
+     */
 
     async function loadDeliveryAddress(
         coordinates,
@@ -556,6 +777,26 @@
         }
     }
 
+    /**
+     * Menjadwalkan pengambilan estimasi pengiriman
+     * dan alamat berdasarkan koordinat terbaru.
+     *
+     * Request sebelumnya dibatalkan terlebih dahulu
+     * agar hasil lama tidak digunakan kembali.
+     *
+     * Penundaan selama 400 milidetik digunakan
+     * sebagai debounce untuk mengurangi request
+     * ketika customer mengubah lokasi secara cepat.
+     *
+     * Delivery quote dan reverse geocoding dijalankan
+     * secara independen setelah timer selesai.
+     *
+     * Reverse geocoding bersifat opsional sehingga
+     * kegagalan pencarian alamat tidak secara langsung
+     * membatalkan estimasi biaya pengiriman.
+     *
+     * @returns {void}
+     */
 
     function scheduleDeliveryLookup() {
         cancelDeliveryRequests();
@@ -634,6 +875,33 @@
     /* =========================================
        Set Delivery Pin
        ========================================= */
+
+    /**
+     * Menetapkan lokasi pengiriman customer.
+     *
+     * Proses penetapan lokasi:
+     * 1. Mengonversi koordinat menjadi number.
+     * 2. Memvalidasi rentang latitude dan longitude.
+     * 3. Membuat atau memindahkan delivery marker.
+     * 4. Menyimpan koordinat ke input form.
+     * 5. Memperbarui informasi lokasi.
+     * 6. Mengatur zoom jika diperlukan.
+     * 7. Menjadwalkan delivery lookup.
+     * 8. Mengirim event perubahan koordinat.
+     *
+     * Marker dapat dipindahkan melalui drag interaction.
+     * Ketika drag dimulai, koordinat dan estimasi lama
+     * dibersihkan agar tidak digunakan untuk checkout.
+     *
+     * Koordinat disimpan dengan tujuh angka desimal.
+     *
+     * @param {number} lat Latitude lokasi.
+     * @param {number} lng Longitude lokasi.
+     * @param {boolean} [zoom=false] Fokus peta ke lokasi.
+     *
+     * @returns {boolean} True jika lokasi berhasil
+     * ditetapkan, false jika koordinat tidak valid.
+     */
 
     function setPin(lat, lng, zoom = false) {
         const latitude = Number(lat);
@@ -738,6 +1006,26 @@
     /* =========================================
        Browser Geolocation
        ========================================= */
+
+    /**
+     * Menangani permintaan lokasi aktual customer
+     * melalui browser Geolocation API.
+     *
+     * Geolocation membutuhkan dukungan browser,
+     * izin pengguna, dan secure context.
+     *
+     * CONFIGURATION:
+     * - enableHighAccuracy: true.
+     * - timeout: 15000 ms.
+     * - maximumAge: 0.
+     *
+     * Request identifier mencegah hasil geolocation
+     * lama menggantikan lokasi yang sudah dipilih
+     * secara manual oleh customer.
+     *
+     * Jika geolocation gagal, customer tetap dapat
+     * menentukan lokasi melalui peta.
+     */
 
     locateButton.addEventListener("click", () => {
 
@@ -849,6 +1137,28 @@
     /* =========================================
        Clear Delivery Pin
        ========================================= */
+
+    /**
+     * Menghapus lokasi pengiriman yang sedang dipilih.
+     *
+     * RESET FLOW:
+     * 1. Invalidasi request geolocation sebelumnya.
+     * 2. Batalkan delivery lookup yang masih aktif.
+     * 3. Bersihkan estimasi biaya pengiriman.
+     * 4. Kosongkan alamat pengiriman.
+     * 5. Kirim event input pada field alamat.
+     * 6. Hapus delivery marker dari peta.
+     * 7. Kosongkan latitude dan longitude.
+     * 8. Perbarui status lokasi.
+     * 9. Sinkronkan perubahan dengan order form.
+     *
+     * Alamat dikosongkan agar hasil reverse geocoding
+     * dari lokasi sebelumnya tidak digunakan kembali.
+     *
+     * Customer perlu memilih lokasi baru sebelum
+     * melanjutkan proses pemesanan.
+     */
+
     clearButton.addEventListener("click", () => {
         cancelLocationRequest();
 
