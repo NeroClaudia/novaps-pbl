@@ -909,6 +909,14 @@ function handleScheduleChange() {
 
   scheduledDate.addEventListener("change", handleScheduleChange);
 
+  // Membuka kalender saat area input (termasuk bagian teks putih) diklik,
+  // bukan hanya saat ikon kalendar diklik.
+  scheduledDate.addEventListener("click", (e) => {
+    if (e.target === scheduledDate) {
+      scheduledDate.showPicker();
+    }
+  });
+
   scheduledTime.addEventListener("change", handleScheduleChange);
 
 
