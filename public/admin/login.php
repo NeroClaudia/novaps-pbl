@@ -39,7 +39,6 @@ if (
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
-  <script src="<?= asset('/assets/js/admin-login-ssr.js') ?>" defer></script>
   <!-- Shared password visibility handler -->
   <script src="<?= asset('/assets/js/shared/password-toggle.js') ?>" defer></script>
   <!-- Admin authentication handler -->

@@ -15,7 +15,12 @@
  * - Error handling ketika proses download gagal.
  *
  * DEPENDENCIES:
- * - html2canvas 1.4.1
+ * - html2canvas v1.4.1 (MIT License)
+ *   /assets/vendor/html2canvas/html2canvas.min.js
+ *
+ * Catatan:
+ * Library disimpan secara lokal untuk mengurangi
+ * ketergantungan terhadap layanan CDN eksternal.
  *
  * @author NovaPS Team
  * @version 1.0.0

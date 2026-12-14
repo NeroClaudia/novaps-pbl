@@ -140,8 +140,8 @@ $statusNote = match ($status) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
-    <!-- Library untuk mengubah elemen receipt menjadi gambar PNG -->
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Library html2canvas v1.4.1 disimpan secara lokal untuk menghindari ketergantungan pada CDN eksternal. -->
+    <script defer src="<?= asset('/assets/vendor/html2canvas/html2canvas.min.js') ?>"></script>
     <!-- Script untuk menangani proses download receipt -->
     <script defer src="<?= asset('/assets/js/receipt.js') ?>"></script>
 
