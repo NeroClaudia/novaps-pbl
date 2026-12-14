@@ -1,12 +1,12 @@
 <?php
 /**
  * @file receipt-pdf.php
- * @description Endpoint untuk generate dan download receipt dalam format PDF.
+ * @description Endpoint untuk generate dan download receipt dalam format PNG.
  *              Hanya accessible untuk customer yang memiliki hak pada booking.
- *              Saat diakses, akan langsung mendownload file PDF receipt.
+ *              Saat diakses, akan langsung mendownload file PNG receipt.
  *
  * @author NovaPS Team
- * @version 1.0.0
+ * @version 1.0.1
  */
 
 declare(strict_types=1);
@@ -34,9 +34,9 @@ try {
         $code
     );
 } catch (Throwable $e) {
-    error_log('Receipt PDF error: ' . $e->getMessage());
+    error_log('Receipt PNG error: ' . $e->getMessage());
     http_response_code(500);
-    exit('Unable to generate receipt PDF.');
+    exit('Unable to generate receipt PNG.');
 }
 
 if ($booking === null) {
@@ -207,9 +207,8 @@ $statusNote = match ($status) {
             display: none;
         }
     </style>
-    <!-- jsPDF + html2canvas via CDN untuk generate PDF di client -->
+    <!-- Hanya html2canvas untuk capture halaman jadi gambar PNG -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body class="bg-slate-100 px-2 py-2">
 
@@ -311,13 +310,13 @@ $statusNote = match ($status) {
 </main>
 
 <script>
-    // Tunggu sampai semua font dan resource dimuat, lalu generate PDF otomatis
+    // Tunggu sampai semua resource dimuat, lalu capture receipt dan download sebagai PNG
     window.addEventListener('load', async () => {
         try {
             const receiptElement = document.querySelector('main.receipt');
             if (!receiptElement) return;
 
-            // Render receipt ke canvas dengan skala tinggi untuk kualitas cetak
+            // Capture halaman receipt menjadi canvas dengan skala tinggi
             const canvas = await html2canvas(receiptElement, {
                 scale: 3,
                 useCORS: true,
@@ -327,25 +326,18 @@ $statusNote = match ($status) {
                 height: receiptElement.offsetHeight
             });
 
-            const imgData = canvas.toDataURL('image/png');
+            const dataUrl = canvas.toDataURL('image/png');
 
-            const { jsPDF } = window.jspdf;
-            // Ukuran kertas: 80mm x 180mm (sesuai struk thermal)
-            const pdf = new jsPDF({
-                orientation: 'p',
-                unit: 'mm',
-                format: [80, 180]
-            });
-
-            const imgProps = pdf.getImageProperties(imgData);
-            const pdfWidth = 80;
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-            pdf.save(`receipt-<?= receiptEscape($code) ?>.pdf`);
+            // Buat elemen <a> untuk langsung mendownload PNG
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `receipt-<?= receiptEscape($code) ?>.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
         } catch (err) {
-            console.error('Gagal generate PDF:', err);
-            alert('Gagal mengunduh receipt PDF. Silakan coba lagi.');
+            console.error('Gagal generate PNG:', err);
+            alert('Gagal mengunduh receipt PNG. Silakan coba lagi.');
         }
     });
 </script>
