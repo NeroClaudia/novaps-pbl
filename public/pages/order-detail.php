@@ -1566,9 +1566,8 @@ $canViewReceipt = (
                             <path d="M6 14h12v7H6zM17 12h.01"/>
                         </svg>
 
-                        <?= $isPaid
-                            ? 'View & Print Receipt'
-                            : 'View Receipt' ?>
+                        View Receipt
+
                     </a>
 
                 <?php endif; ?>
@@ -1627,7 +1626,7 @@ $canViewReceipt = (
                         href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
                         class="cod-button cod-button-secondary"
                     >
-                        View & Print Receipt
+                        View Receipt
                     </a>
 
                 <?php endif; ?>

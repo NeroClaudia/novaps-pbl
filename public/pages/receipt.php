@@ -4,13 +4,15 @@
  * @description Halaman struk/receipt (Order Receipt) untuk customer NovaPS PlayStation Rental.
  *              Menampilkan detail pesanan: booking code, customer, items, biaya, status pembayaran.
  *              Hanya accessible untuk: Cash (Pending/Paid) atau QRIS (AwaitingVerification/Paid).
- *              Support print (window.print()) dengan CSS @media print styling.
+ *              Mendukung download receipt dalam format PNG menggunakan html2canvas.
+ *              Mendukung pencetakan melalui browser dengan CSS @media print styling.
  *
- * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * Catatan: Tampilan dan proses download menggunakan satu sumber data
+ *          untuk menghindari duplikasi markup dan business logic.
+ *
  * @author NovaPS Team
- * @version 1.0.0
+ * @version 1.1.0
  */
-
 declare(strict_types=1);
 
 // Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
@@ -138,6 +140,10 @@ $statusNote = match ($status) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+    <!-- Library untuk mengubah elemen receipt menjadi gambar PNG -->
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Script untuk menangani proses download receipt -->
+    <script defer src="<?= asset('/assets/js/receipt.js') ?>"></script>
 
 
     <!-- Pengaturan ukuran halaman khusus receipt.
@@ -207,9 +213,13 @@ $statusNote = match ($status) {
              font-[Arial,sans-serif] text-slate-900
              print:bg-white print:p-0">
 
-<main class="receipt mx-auto max-w-107.5
-             rounded-[14px] bg-white p-7.5
-             shadow-[0_8px_28px_rgba(0,0,0,.07)]">
+<!-- Container receipt sekaligus target capture html2canvas -->
+<main
+    id="receipt-content"
+    data-booking-code="<?= receiptEscape($code) ?>"
+    class="receipt mx-auto max-w-107.5
+           rounded-[14px] bg-white p-7.5
+           shadow-[0_8px_28px_rgba(0,0,0,.07)]">
     <header class="text-center">
         <h1 class="m-0 text-3xl font-bold text-indigo-600">NovaPS</h1>
         <p class="my-1.25 text-xs text-slate-500">PLAYSTATION RENTAL</p>
@@ -357,18 +367,34 @@ $statusNote = match ($status) {
     </p>
 </main>
 
+
 <!-- Action Buttons (hidden saat print) -->
+<!-- Download receipt dilakukan langsung pada halaman ini
+     tanpa redirect ke halaman receipt tambahan. -->
 <div class="mx-auto my-5 flex max-w-107.5 justify-center gap-3 print:hidden">
-    <a class="receipt-action bg-white text-slate-700 hover:bg-slate-50"
-        href="/pages/order-detail.php?order=<?= rawurlencode($code) ?>">
+
+    <!-- Navigasi kembali ke detail pemesanan -->
+    <a class="receipt-action bg-white text-slate-700 hover:bg-slate-50" href="/pages/order-detail.php?order=<?= rawurlencode($code) ?>">
         Back to Order
     </a>
-    <button class="receipt-action bg-indigo-600 text-white hover:bg-indigo-700"
-        type="button"
-        onclick="window.location.href='/pages/receipt-pdf.php?order=<?= rawurlencode($code) ?>'">
-        Print Receipt
+
+    <!-- Tombol download receipt dalam format PNG.
+         Event handler dikelola melalui receipt.js. -->
+    <button id="download-receipt" class="receipt-action bg-indigo-600 text-white hover:bg-indigo-700" type="button">
+        Download Receipt
     </button>
+
 </div>
+
+<!-- Informasi proses download untuk customer.
+     aria-live membantu menyampaikan perubahan status
+     kepada pengguna screen reader. -->
+<p
+    id="receipt-download-status"
+    class="mx-auto max-w-107.5 text-center text-sm text-slate-500 print:hidden"
+    role="status"
+    aria-live="polite"
+></p>
 
 </body>
 </html>
