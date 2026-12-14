@@ -910,17 +910,45 @@ function handleScheduleChange() {
   scheduledDate.addEventListener("change", handleScheduleChange);
 
   // Membuka kalender saat area input (termasuk bagian teks putih) diklik,
-  // dengan mencegah highlight tanggal (biru) dan memastikan focus sebelum membuka kalender.
+  // dengan mencegah highlight/select tanggal agar tidak masuk ke mode edit.
   scheduledDate.addEventListener("mousedown", (e) => {
     if (e.target === scheduledDate) {
       e.preventDefault();
+      e.stopImmediatePropagation();
       scheduledDate.focus();
-      // Berikan jeda kecil untuk fokus diterapkan sebelum membuka kalender
       setTimeout(() => {
         scheduledDate.showPicker();
       }, 0);
     }
   });
+
+  // Mencegah seleksi teks setelah mouse diangkat.
+  scheduledDate.addEventListener("mouseup", (e) => {
+    if (e.target === scheduledDate) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      scheduledDate.setSelectionRange(
+        scheduledDate.value.length,
+        scheduledDate.value.length
+      );
+    }
+  });
+
+  // Pastikan tidak ada selection teks saat input menerima fokus.
+  scheduledDate.addEventListener("focus", () => {
+    scheduledDate.setSelectionRange(
+      scheduledDate.value.length,
+      scheduledDate.value.length
+    );
+  });
+
+  // Matikan seleksi teks sepenuhnya saat mousedown dimulai.
+  scheduledDate.addEventListener("selectstart", (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  });
+
+  scheduledTime.addEventListener("change", handleScheduleChange);
 
   scheduledTime.addEventListener("change", handleScheduleChange);
 
