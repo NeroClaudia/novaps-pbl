@@ -212,7 +212,6 @@ foreach ($devices as $device) {
                             max="<?= $maximumScheduleDate ?>"
                             value="<?= $minimumScheduleDate ?>"
                             required
-                            style="user-select: none;"
                         />
 
                     </div>

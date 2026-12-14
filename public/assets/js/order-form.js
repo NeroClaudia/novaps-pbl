@@ -907,50 +907,48 @@ function handleScheduleChange() {
     updateAvailability(true);
   });
 
-  scheduledDate.addEventListener("change", handleScheduleChange);
 
-  // Membuka kalender saat area input (termasuk bagian teks putih) diklik,
-  // dengan mencegah highlight/select tanggal agar tidak masuk ke mode edit.
-  scheduledDate.addEventListener("mousedown", (e) => {
-    if (e.target === scheduledDate) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      scheduledDate.focus();
-      setTimeout(() => {
+// Perbarui jadwal dan ketersediaan unit ketika
+// customer mengubah tanggal pengiriman.
+scheduledDate.addEventListener(
+    "change",
+    handleScheduleChange
+);
+
+// Membuka native date picker ketika customer
+// menekan area input tanggal.
+//
+// showPicker() dipanggil langsung dari interaksi
+// pengguna agar memenuhi browser user activation.
+// Browser yang belum mendukung showPicker()
+// tetap menggunakan perilaku input date bawaan.
+scheduledDate.addEventListener("click", () => {
+    if (typeof scheduledDate.showPicker !== "function") {
+        return;
+    }
+
+    if (scheduledDate.disabled || scheduledDate.readOnly) {
+        return;
+    }
+
+    try {
         scheduledDate.showPicker();
-      }, 0);
+    } catch (error) {
+        // Pertahankan perilaku native jika browser
+        // tidak mengizinkan pemanggilan showPicker().
+        console.debug(
+            "Native date picker fallback:",
+            error
+        );
     }
-  });
+});
 
-  // Mencegah seleksi teks setelah mouse diangkat.
-  scheduledDate.addEventListener("mouseup", (e) => {
-    if (e.target === scheduledDate) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      scheduledDate.setSelectionRange(
-        scheduledDate.value.length,
-        scheduledDate.value.length
-      );
-    }
-  });
-
-  // Pastikan tidak ada selection teks saat input menerima fokus.
-  scheduledDate.addEventListener("focus", () => {
-    scheduledDate.setSelectionRange(
-      scheduledDate.value.length,
-      scheduledDate.value.length
-    );
-  });
-
-  // Matikan seleksi teks sepenuhnya saat mousedown dimulai.
-  scheduledDate.addEventListener("selectstart", (e) => {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  });
-
-  scheduledTime.addEventListener("change", handleScheduleChange);
-
-  scheduledTime.addEventListener("change", handleScheduleChange);
+// Perbarui jadwal dan ketersediaan unit ketika
+// customer mengubah jam pengiriman.
+scheduledTime.addEventListener(
+    "change",
+    handleScheduleChange
+);
 
 
   /* =========================================
