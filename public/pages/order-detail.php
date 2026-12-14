@@ -1544,34 +1544,34 @@ $canViewReceipt = (
                         Order Again
                     </a>
 
-                <?php elseif ($canViewReceipt): ?>
+                    <?php elseif ($canViewReceipt): ?>
 
-                    <!-- Membuka halaman receipt sebelum mencetak -->
-                    <a
-                        href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
-                        class="cod-button cod-button-primary"
-                    >
-                        <svg
-                            width="19"
-                            height="19"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
+                        <!-- Membuka halaman receipt untuk melihat
+                            dan mengunduh struk pemesanan. -->
+                        <a
+                            href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
+                            class="cod-button cod-button-primary"
                         >
-                            <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                            <path d="M6 14h12v7H6zM17 12h.01"/>
-                        </svg>
+                            <svg
+                                width="19"
+                                height="19"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                                <path d="M14 2v6h6"/>
+                                <path d="M8 13h8M8 17h8"/>
+                            </svg>
 
-                        <?= $isPaid
-                            ? 'View & Print Receipt'
-                            : 'View Receipt' ?>
-                    </a>
+                            View Receipt
+                        </a>
 
-                <?php endif; ?>
+                    <?php endif; ?>
 
             </div>
 
@@ -1627,7 +1627,7 @@ $canViewReceipt = (
                         href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
                         class="cod-button cod-button-secondary"
                     >
-                        View & Print Receipt
+                        View Receipt
                     </a>
 
                 <?php endif; ?>

@@ -661,6 +661,12 @@
     gap: 10px;
 }
 
+/* Jika hanya terdapat satu secondary action,
+   tombol menggunakan seluruh lebar container. */
+.customer-order-detail .cod-secondary-actions > .cod-button:only-child {
+    grid-column: 1 / -1;
+}
+
 /* Base style untuk seluruh tombol navigasi. */
 .customer-order-detail .cod-button {
     display: inline-flex;

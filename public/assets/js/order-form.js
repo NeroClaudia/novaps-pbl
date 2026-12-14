@@ -1,8 +1,75 @@
-
-/*
- * NovaPS - Order Form
+/**
+ * @file order-form.js
+ * @description NovaPS - Customer Order Form
+ *
  * Integrasi frontend lokal dengan backend PHP.
+ *
+ * Mengelola proses pemesanan rental PlayStation,
+ * mulai dari pemilihan jadwal, konfigurasi rental,
+ * shopping cart, hingga checkout.
+ *
+ * FEATURES:
+ * - Rent Now dan Pre-order.
+ * - Validasi jadwal menggunakan zona waktu WIB.
+ * - Pemilihan kategori PS3 dan PS4.
+ * - Konfigurasi jumlah unit dan durasi rental.
+ * - Pemeriksaan ketersediaan perangkat.
+ * - Deteksi konflik jadwal rental.
+ * - Shopping cart berdasarkan device ID.
+ * - Perhitungan subtotal dan total pemesanan.
+ * - Sinkronisasi lokasi dan estimasi ongkir.
+ * - Pemeriksaan status verifikasi identitas.
+ * - Pemilihan metode pembayaran QRIS dan Cash.
+ * - Validasi ulang keranjang sebelum checkout.
+ * - Penanganan error dan konflik pemesanan.
+ * - Redirect berdasarkan metode pembayaran.
+ * - Pembaruan availability secara berkala.
+ *
+ * BACKEND ENDPOINTS:
+ * - GET  /api/devices/available.php
+ * - POST /api/bookings/create.php
+ *
+ * DEPENDENCIES:
+ * - delivery-map.js
+ * - shared/popup.js (optional notification helper)
+ * - SweetAlert2 (optional popup visibility check)
+ *
+ * CUSTOM EVENTS:
+ * - novaps:delivery-quote
+ *
+ * BUSINESS RULES:
+ * - Durasi rental maksimal 7 hari.
+ * - Rent Now menggunakan waktu aktual WIB.
+ * - Pre-order menggunakan tanggal dan jam pengiriman.
+ * - Pre-order hanya mendukung pembayaran QRIS.
+ * - Jadwal keranjang tidak dapat diubah selama
+ *   keranjang masih memiliki item.
+ * - Customer harus memiliki identitas terverifikasi.
+ * - Unit dan harga diperiksa kembali sebelum checkout.
+ *
+ * DATA FLOW:
+ * 1. Membaca initial data dari halaman PHP.
+ * 2. Menentukan jadwal rental.
+ * 3. Mengambil perangkat yang tersedia.
+ * 4. Menambahkan perangkat ke shopping cart.
+ * 5. Melengkapi informasi pengiriman.
+ * 6. Memilih metode pembayaran.
+ * 7. Memvalidasi ulang seluruh item.
+ * 8. Mengirim request pembuatan booking.
+ * 9. Redirect ke halaman pembayaran atau receipt.
+ *
+ * SECURITY:
+ * Informasi customer pada frontend hanya digunakan
+ * untuk kebutuhan tampilan dan validasi antarmuka.
+ *
+ * Backend PHP tetap bertanggung jawab atas autentikasi,
+ * otorisasi, validasi harga, ketersediaan perangkat,
+ * biaya pengiriman, dan pembuatan booking.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
  */
+
 (function () {
   const API_BASE = "/api";
 
@@ -81,6 +148,21 @@
     return fullResponse ? result : result.data;
   }
 
+  /**
+   * Mengirim request POST ke backend PHP.
+   *
+   * Payload dikirim menggunakan format JSON dan
+   * session cookie dari origin yang sama.
+   *
+   * Jika request gagal, error.code dan error.data
+   * diteruskan kepada caller agar kegagalan dapat
+   * ditangani berdasarkan kode error backend.
+   *
+   * @param {string} path Path relatif endpoint API.
+   * @param {Object} body Payload request.
+   * @returns {Promise<*>} Data dari response API.
+   * @throws {Error} Jika request atau response gagal.
+   */
 
   async function postAPI(path, body) {
     const response = await fetch(`${API_BASE}/${path}`, {
@@ -147,7 +229,23 @@
 
   const cartSchedule = $("cart-schedule");
   const summarySchedule = $("summary-schedule");
-    
+
+  /**
+   * Shopping cart dan rental configuration state.
+   *
+   * Keranjang menyimpan perangkat yang dipilih
+   * customer beserta harga dan durasi rental.
+   *
+   * cartScheduleDate dan cartScheduledAt menyimpan
+   * jadwal yang digunakan oleh keranjang.
+   *
+   * selectedConsole dan quantity merepresentasikan
+   * konfigurasi rental yang sedang dipilih.
+   *
+   * submitting menandai proses checkout yang aktif
+   * untuk mencegah interaksi dan submit berulang.
+   */
+
   const cart = [];
 
   let cartScheduleDate = null;
@@ -156,6 +254,20 @@
   let selectedConsole = "";
   let quantity = 1;
   let submitting = false;
+
+  /**
+   * Availability request state.
+   *
+   * loadingAvailability:
+   * Menandai proses pemeriksaan stok.
+   *
+   * availabilityRequest:
+   * Identifier request untuk mengabaikan response
+   * lama ketika jadwal atau konfigurasi berubah.
+   *
+   * availabilityFailed:
+   * Menandai kegagalan pemeriksaan ketersediaan.
+   */
 
   let loadingAvailability = false;
   let availabilityRequest = 0;
@@ -170,6 +282,17 @@
   // Mencegah notifikasi konflik yang sama muncul berulang kali.
   let lastScheduleConflictKey = null;
   let lastCartConflictKey = null;
+
+  /**
+   * Daftar perangkat yang tersedia berdasarkan
+   * kategori, jadwal, dan durasi rental aktif.
+   *
+   * Inventory merupakan snapshot hasil API,
+   * bukan reservasi perangkat pada database.
+   *
+   * Ketersediaan aktual tetap diperiksa oleh
+   * backend ketika booking dibuat.
+   */
 
   const inventory = {
     ps3: [],
@@ -194,6 +317,16 @@
       ? "PlayStation 3"
       : "PlayStation 4";
   }
+
+  /**
+   * Mendapatkan tanggal dan waktu aktual dalam WIB.
+   *
+   * Digunakan sebagai waktu mulai rental Rent Now
+   * agar jadwal tidak bergantung pada zona waktu
+   * lokal perangkat customer.
+   *
+   * @returns {string} Tanggal dan waktu dalam WIB.
+   */
 
   function getCurrentWIB() {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -223,9 +356,28 @@
    Rental Schedule
    ========================================= */
 
+  /**
+ * Mendapatkan tanggal hari ini berdasarkan WIB.
+ *
+ * Digunakan untuk menentukan batas tanggal rental
+ * serta membedakan Rent Now dan Pre-order.
+ *
+ * @returns {string} Tanggal dalam format YYYY-MM-DD.
+ */
+
 function getTodayWIB() {
     return getCurrentWIB().slice(0, 10);
 }
+
+/**
+ * Memeriksa validitas tanggal pengiriman.
+ *
+ * Tanggal harus memenuhi native input validation,
+ * tidak berada sebelum hari ini, dan berada dalam
+ * rentang minimum serta maksimum yang diizinkan.
+ *
+ * @returns {boolean} True jika tanggal valid.
+ */
 
 function isDateValid() {
     const date = scheduledDate.value;
@@ -240,12 +392,34 @@ function isDateValid() {
     );
 }
 
+/**
+ * Menentukan apakah pemesanan menggunakan Pre-order.
+ *
+ * Pre-order berlaku apabila tanggal pengiriman
+ * valid dan berada setelah tanggal hari ini
+ * berdasarkan zona waktu WIB.
+ *
+ * @returns {boolean} True jika menggunakan Pre-order.
+ */
+
 function isPreOrder() {
     return (
         isDateValid() &&
         scheduledDate.value > getTodayWIB()
     );
 }
+
+/**
+ * Membentuk waktu pengiriman untuk Pre-order.
+ *
+ * Jam pengiriman harus tersedia dalam daftar
+ * pilihan pada scheduledTime.
+ *
+ * Rent Now tidak menggunakan scheduled_at.
+ *
+ * @returns {string|null} Jadwal pengiriman dalam
+ * format YYYY-MM-DDTHH:mm:ss atau null.
+ */
 
 function getScheduledAt() {
     if (!isPreOrder()) return null;
@@ -266,6 +440,18 @@ function getScheduledAt() {
     return `${date}T${time}:00`;
 }
 
+/**
+ * Memeriksa kesiapan jadwal rental.
+ *
+ * Apabila keranjang memiliki item, jadwal aktif
+ * harus sesuai dengan jadwal yang tersimpan
+ * ketika item dimasukkan ke keranjang.
+ *
+ * Pre-order juga membutuhkan jam pengiriman valid.
+ *
+ * @returns {boolean} True jika jadwal siap digunakan.
+ */
+
 function isScheduleReady() {
     if (cart.length > 0 && (cartScheduleDate !== scheduledDate.value || cartScheduledAt !== getScheduledAt())) {
       return false;
@@ -278,6 +464,17 @@ function isScheduleReady() {
     return !isPreOrder() ||
         getScheduledAt() !== null;
 }
+
+/**
+ * Menentukan waktu mulai rental untuk pemeriksaan
+ * ketersediaan perangkat.
+ *
+ * Rent Now menggunakan waktu aktual WIB,
+ * sedangkan Pre-order menggunakan scheduled_at.
+ *
+ * @returns {string|null} Waktu mulai rental atau
+ * null apabila jadwal belum siap.
+ */
 
 function getRentalStartTime() {
     if (!isScheduleReady()) {
@@ -409,6 +606,21 @@ function renderRentalSchedule() {
 /* =========================================
    Schedule Change
    ========================================= */
+
+/**
+ * Menangani perubahan tanggal atau jam pengiriman.
+ *
+ * Perubahan tidak diproses ketika checkout sedang
+ * berlangsung atau keranjang masih memiliki item.
+ *
+ * Jumlah unit dikembalikan ke nilai awal.
+ * Pre-order menggunakan QRIS, sedangkan Rent Now
+ * tidak membutuhkan jam pengiriman terjadwal.
+ *
+ * Availability diperbarui setelah jadwal berubah.
+ *
+ * @returns {void}
+ */
 
 function handleScheduleChange() {
     if (submitting || cart.length > 0) {
@@ -907,50 +1119,48 @@ function handleScheduleChange() {
     updateAvailability(true);
   });
 
-  scheduledDate.addEventListener("change", handleScheduleChange);
 
-  // Membuka kalender saat area input (termasuk bagian teks putih) diklik,
-  // dengan mencegah highlight/select tanggal agar tidak masuk ke mode edit.
-  scheduledDate.addEventListener("mousedown", (e) => {
-    if (e.target === scheduledDate) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      scheduledDate.focus();
-      setTimeout(() => {
+// Perbarui jadwal dan ketersediaan unit ketika
+// customer mengubah tanggal pengiriman.
+scheduledDate.addEventListener(
+    "change",
+    handleScheduleChange
+);
+
+// Membuka native date picker ketika customer
+// menekan area input tanggal.
+//
+// showPicker() dipanggil langsung dari interaksi
+// pengguna agar memenuhi browser user activation.
+// Browser yang belum mendukung showPicker()
+// tetap menggunakan perilaku input date bawaan.
+scheduledDate.addEventListener("click", () => {
+    if (typeof scheduledDate.showPicker !== "function") {
+        return;
+    }
+
+    if (scheduledDate.disabled || scheduledDate.readOnly) {
+        return;
+    }
+
+    try {
         scheduledDate.showPicker();
-      }, 0);
+    } catch (error) {
+        // Pertahankan perilaku native jika browser
+        // tidak mengizinkan pemanggilan showPicker().
+        console.debug(
+            "Native date picker fallback:",
+            error
+        );
     }
-  });
+});
 
-  // Mencegah seleksi teks setelah mouse diangkat.
-  scheduledDate.addEventListener("mouseup", (e) => {
-    if (e.target === scheduledDate) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      scheduledDate.setSelectionRange(
-        scheduledDate.value.length,
-        scheduledDate.value.length
-      );
-    }
-  });
-
-  // Pastikan tidak ada selection teks saat input menerima fokus.
-  scheduledDate.addEventListener("focus", () => {
-    scheduledDate.setSelectionRange(
-      scheduledDate.value.length,
-      scheduledDate.value.length
-    );
-  });
-
-  // Matikan seleksi teks sepenuhnya saat mousedown dimulai.
-  scheduledDate.addEventListener("selectstart", (e) => {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  });
-
-  scheduledTime.addEventListener("change", handleScheduleChange);
-
-  scheduledTime.addEventListener("change", handleScheduleChange);
+// Perbarui jadwal dan ketersediaan unit ketika
+// customer mengubah jam pengiriman.
+scheduledTime.addEventListener(
+    "change",
+    handleScheduleChange
+);
 
 
   /* =========================================
@@ -1322,6 +1532,16 @@ function handleScheduleChange() {
      Checkout Validation
      ========================================= */
 
+  /**
+   * Memeriksa keberadaan dan validitas koordinat
+   * lokasi pengiriman.
+   *
+   * Latitude harus berada dalam rentang -90 hingga 90,
+   * sedangkan longitude dalam rentang -180 hingga 180.
+   *
+   * @returns {boolean} True jika koordinat valid.
+   */
+
   function hasDeliveryPin() {
     const latitude = deliveryLatitude.value;
     const longitude = deliveryLongitude.value;
@@ -1342,6 +1562,17 @@ function handleScheduleChange() {
       lng <= 180
     );
   }
+
+    /**
+   * Memastikan estimasi biaya pengiriman masih
+   * sesuai dengan lokasi pengiriman yang aktif.
+   *
+   * Quote harus memiliki biaya berupa integer
+   * non-negatif dan koordinat yang sama dengan
+   * koordinat pada form pemesanan.
+   *
+   * @returns {boolean} True jika quote sesuai.
+   */
 
   function hasValidDeliveryQuote() {
       if (
@@ -1368,6 +1599,17 @@ function handleScheduleChange() {
       );
   }
 
+  /**
+   * Memeriksa kesiapan informasi pengiriman.
+   *
+   * Delivery pin tetap diperlukan meskipun
+   * perhitungan ongkir dinonaktifkan.
+   *
+   * Jika shipping diaktifkan, alamat pengiriman
+   * dan delivery quote yang valid juga diperlukan.
+   *
+   * @returns {boolean} True jika pengiriman siap.
+   */
 
   function isDeliveryReady() {
       if (!hasDeliveryPin()) {
@@ -1612,6 +1854,38 @@ function setCheckoutRequirement(id, ready) {
    * Konflik keranjang tetap diperiksa pada refresh
    * otomatis karena ketersediaan dapat berubah.
    */
+
+  /**
+   * Memperbarui ketersediaan perangkat berdasarkan
+   * jadwal dan konfigurasi rental yang aktif.
+   *
+   * Proses pemeriksaan:
+   * 1. Membuat identifier request terbaru.
+   * 2. Memeriksa kesiapan jadwal rental.
+   * 3. Mengaktifkan availability loading state.
+   * 4. Mengambil inventory PS3 dan PS4 secara paralel.
+   * 5. Menyimpan metadata konflik jadwal.
+   * 6. Memeriksa kembali perangkat dalam keranjang.
+   * 7. Memperbarui tampilan dan checkout state.
+   * 8. Menampilkan notifikasi konflik jika diperlukan.
+   *
+   * Request identifier digunakan untuk mengabaikan
+   * response yang sudah tidak sesuai dengan jadwal
+   * atau konfigurasi terbaru.
+   *
+   * Availability cache digunakan kembali ketika
+   * kategori dan durasi rental memiliki key yang sama.
+   *
+   * Konflik pada keranjang diprioritaskan dibandingkan
+   * konflik pada konfigurasi rental yang sedang dipilih.
+   *
+   * @param {boolean} [notifyConflict=false]
+   *        Menentukan apakah konflik pada konfigurasi
+   *        rental perlu diberitahukan kepada customer.
+   *
+   * @returns {Promise<void>}
+   */
+
   async function updateAvailability(
     notifyConflict = false
   ) {
@@ -1739,6 +2013,37 @@ function setCheckoutRequirement(id, ready) {
      Revalidate Cart Before Checkout
      ========================================= */
 
+  /**
+   * Memvalidasi ulang perangkat dan harga rental
+   * sebelum request pembuatan booking dikirim.
+   *
+   * Setiap item diperiksa berdasarkan device ID,
+   * kategori, durasi, dan waktu mulai rental.
+   *
+   * Cache menghindari pengambilan inventory berulang
+   * untuk kategori dan durasi yang sama.
+   *
+   * Jika perangkat tidak lagi tersedia, fungsi
+   * menghasilkan error dengan kode CART_UNAVAILABLE.
+   *
+   * Jika harga perangkat berubah, checkout dihentikan
+   * agar customer dapat meninjau kembali keranjang.
+   *
+   * @param {string} startTime Waktu mulai rental.
+   * @param {Object[]} snapshot Salinan shopping cart.
+   *
+   * @returns {Promise<Object[]>} Daftar item yang
+   * siap dikirim ke endpoint pembuatan booking.
+   *
+   * @throws {Error} Jika perangkat tidak tersedia,
+   * harga berubah, atau request availability gagal.
+   *
+   * Catatan:
+   * Validasi ini bukan mekanisme penguncian perangkat.
+   * Backend tetap melakukan validasi akhir untuk
+   * mencegah konflik pemesanan.
+   */
+
   async function resolveItems(startTime, snapshot) {
       const cache = new Map();
       const result = [];
@@ -1798,6 +2103,44 @@ function setCheckoutRequirement(id, ready) {
   /* =========================================
      Submit Booking
      ========================================= */
+
+  /**
+   * Menangani proses checkout customer.
+   *
+   * CHECKOUT FLOW:
+   * 1. Mencegah submit form bawaan browser.
+   * 2. Memeriksa status verifikasi identitas.
+   * 3. Membuat snapshot shopping cart.
+   * 4. Memvalidasi jadwal dan informasi pengiriman.
+   * 5. Memvalidasi metode pembayaran.
+   * 6. Menyiapkan payload booking.
+   * 7. Mengaktifkan submitting state.
+   * 8. Memvalidasi ulang perangkat dan harga.
+   * 9. Mengirim request ke bookings/create.php.
+   * 10. Redirect berdasarkan metode pembayaran.
+   *
+   * SUCCESS REDIRECT:
+   * - QRIS : /pages/payment.php
+   * - Cash : /pages/receipt.php
+   *
+   * ERROR HANDLING:
+   * - SHIPPING_COST_CHANGED:
+   *   Estimasi ongkir perlu diperbarui.
+   *
+   * - SLOT_TAKEN:
+   *   Backend mendeteksi konflik perangkat
+   *   pada saat validasi akhir booking.
+   *
+   * - CART_UNAVAILABLE:
+   *   Perangkat tidak lagi tersedia ketika
+   *   keranjang divalidasi ulang oleh frontend.
+   *
+   * Jika checkout gagal, submitting state dipulihkan
+   * dan availability diperiksa kembali.
+   *
+   * Backend merupakan sumber keputusan akhir
+   * mengenai keberhasilan pembuatan booking.
+   */
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -1973,6 +2316,16 @@ function setCheckoutRequirement(id, ready) {
      Initialization
      ========================================= */
 
+  /**
+   * Inisialisasi halaman pemesanan.
+   *
+   * Parameter unit pada URL dapat digunakan
+   * untuk memilih kategori PS3 atau PS4 secara awal.
+   *
+   * Setelah tampilan diinisialisasi, availability
+   * diperiksa dan diperbarui secara berkala.
+   */
+
   const wanted = new URLSearchParams(
     window.location.search
   ).get("unit");
@@ -1985,7 +2338,8 @@ function setCheckoutRequirement(id, ready) {
   refresh();
 
   updateAvailability();
-
+  // Perbarui availability ketika customer kembali
+  // ke tab pemesanan dan checkout tidak berlangsung.
   document.addEventListener(
     "visibilitychange",
 
@@ -1995,7 +2349,11 @@ function setCheckoutRequirement(id, ready) {
       }
     }
   );
-
+  // Periksa ketersediaan perangkat setiap 15 detik.
+  //
+  // Pemeriksaan dilewati ketika tab tidak terlihat,
+  // checkout sedang berlangsung, atau pemeriksaan
+  // availability sebelumnya masih berjalan.
   setInterval(() => {
     if (
       !document.hidden &&

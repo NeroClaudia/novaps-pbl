@@ -39,6 +39,9 @@ if (
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+  <!-- Shared password visibility handler -->
+  <script src="<?= asset('/assets/js/shared/password-toggle.js') ?>" defer></script>
+  <!-- Admin authentication handler -->
   <script src="<?= asset('/assets/js/admin-login-ssr.js') ?>" defer></script>
 </head>
 
@@ -80,20 +83,26 @@ if (
           >
         </div>
 
-        <div class="mb-3">
-          <label for="password" class="mb-1 block">
-            Password
-          </label>
+          <!-- Password Field
+              Wrapper dan tombol password visibility dibuat
+              secara otomatis oleh shared/password-toggle.js. -->
+          <div class="mb-3">
 
-          <input
-            type="password"
-            id="password"
-            name="password"
-            autocomplete="current-password"
-            required
-            class="field-input h-10"
-          >
-        </div>
+              <label for="password" class="mb-1 block">
+                  Password
+              </label>
+
+              <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  autocomplete="current-password"
+                  required
+                  class="field-input h-10"
+              >
+
+          </div>
+
 
         <p
           id="login-error"

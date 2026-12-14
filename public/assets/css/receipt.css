@@ -1,0 +1,130 @@
+/**
+ * @file receipt.css
+ * @description Customer Receipt Stylesheet
+ *
+ * Menangani pengaturan layout khusus halaman receipt
+ * ketika dicetak melalui browser.
+ *
+ * Styling dasar receipt tetap menggunakan Tailwind CSS
+ * dan komponen yang tersedia pada src/components/print.css.
+ *
+ * File ini hanya dimuat pada halaman receipt.php sehingga
+ * tidak memengaruhi layout pencetakan laporan admin.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
+
+/* ==========================================
+   0. HTML2CANVAS COLOR COMPATIBILITY
+   ========================================== */
+
+/*
+ * Tailwind CSS v4 menggunakan format warna OKLCH.
+ * html2canvas v1.4.1 belum mendukung format tersebut.
+ *
+ * Override warna menggunakan HEX khusus halaman
+ * receipt agar proses capture PNG dapat berjalan.
+ *
+ * Tidak memengaruhi styling halaman NovaPS lainnya
+ * karena stylesheet hanya dimuat pada receipt.php.
+ */
+
+:root {
+    --color-white: #ffffff;
+    --color-black: #000000;
+
+    /* Slate color palette */
+    --color-slate-50: #f8fafc;
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-600: #475569;
+    --color-slate-700: #334155;
+    --color-slate-800: #1e293b;
+    --color-slate-900: #0f172a;
+    --color-slate-950: #020617;
+
+    /* Indigo color palette */
+    --color-indigo-500: #6366f1;
+    --color-indigo-600: #4f46e5;
+    --color-indigo-700: #4338ca;
+}
+
+/* ==========================================
+   1. RECEIPT PAGE DEFINITION
+   ========================================== */
+
+/* Ukuran kertas khusus struk pembayaran */
+@page {
+    size: 80mm 180mm;
+    margin: 0;
+}
+
+
+/* ==========================================
+   2. RECEIPT PRINT LAYOUT
+   ========================================== */
+
+@media print {
+
+    /* Reset layout halaman website agar tidak
+       menghasilkan ruang kosong saat dicetak */
+    html,
+    body.receipt-page {
+        display: block !important;
+
+        width: 80mm !important;
+        min-width: 0 !important;
+        max-width: 80mm !important;
+
+        height: auto !important;
+        min-height: 0 !important;
+
+        margin: 0 !important;
+        padding: 0 !important;
+
+        background: white !important;
+    }
+
+    /* Menempatkan struk dari bagian atas halaman
+       dengan padding internal yang minimal */
+    body.receipt-page main.receipt {
+        display: block !important;
+        position: static !important;
+        box-sizing: border-box;
+
+        width: 80mm !important;
+        max-width: 80mm !important;
+
+        height: auto !important;
+        min-height: 0 !important;
+
+        margin: 0 !important;
+        padding: 3mm !important;
+
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* Menyembunyikan tombol aksi saat dicetak */
+    .receipt-page .receipt-action {
+        display: none !important;
+    }
+}
+
+
+/* ==========================================
+   3. DOWNLOAD BUTTON STATE
+   ========================================== */
+
+/* Memberikan feedback visual ketika proses
+   pembuatan gambar receipt sedang berlangsung. */
+.receipt-page #download-receipt:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}

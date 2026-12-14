@@ -4,13 +4,15 @@
  * @description Halaman struk/receipt (Order Receipt) untuk customer NovaPS PlayStation Rental.
  *              Menampilkan detail pesanan: booking code, customer, items, biaya, status pembayaran.
  *              Hanya accessible untuk: Cash (Pending/Paid) atau QRIS (AwaitingVerification/Paid).
- *              Support print (window.print()) dengan CSS @media print styling.
+ *              Mendukung download receipt dalam format PNG menggunakan html2canvas.
+ *              Mendukung pencetakan melalui browser dengan CSS @media print styling.
  *
- * Catatan: Kode asli dipertahankan 100%, hanya ditambahkan dokumentasi komentar inline.
+ * Catatan: Tampilan dan proses download menggunakan satu sumber data
+ *          untuk menghindari duplikasi markup dan business logic.
+ *
  * @author NovaPS Team
- * @version 1.0.0
+ * @version 1.1.0
  */
-
 declare(strict_types=1);
 
 // Load bootstrap aplikasi (konfigurasi DB, session, helper functions, dsb.)
@@ -137,79 +139,26 @@ $statusNote = match ($status) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
-
-
-    <!-- Pengaturan ukuran halaman khusus receipt.
-        Tidak memengaruhi halaman laporan admin. -->
-    <style>
-        /* Ukuran kertas khusus struk pembayaran */
-        @page {
-            size: 80mm 180mm;
-            margin: 0;
-        }
-
-        @page novaps-receipt {
-            size: 80mm 180mm;
-            margin: 0;
-        }
-
-        @media print {
-            /* Reset layout halaman website agar tidak
-            menghasilkan ruang kosong saat dicetak */
-            html,
-            body.receipt-page {
-                display: block !important;
-                width: 80mm !important;
-                min-width: 0 !important;
-                max-width: 80mm !important;
-
-                height: auto !important;
-                min-height: 0 !important;
-
-                margin: 0 !important;
-                padding: 0 !important;
-
-                background: white !important;
-            }
-
-            /* Menempatkan struk dari bagian atas halaman
-            dengan padding internal yang minimal */
-            body.receipt-page main.receipt {
-                display: block !important;
-                position: static !important;
-                box-sizing: border-box;
-
-                width: 80mm !important;
-                max-width: 80mm !important;
-
-                height: auto !important;
-                min-height: 0 !important;
-
-                margin: 0 !important;
-                padding: 3mm !important;
-
-                border: none !important;
-                border-radius: 0 !important;
-                box-shadow: none !important;
-            }
-
-            /* Menyembunyikan tombol aksi saat dicetak */
-            .receipt-action {
-                display: none !important;
-            }
-        }
-    </style>
-
     <title>Receipt <?= receiptEscape($code) ?> - NovaPS</title>
+    <!-- Stylesheet utama aplikasi -->
+    <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+    <!-- Stylesheet khusus halaman receipt. Dimuat setelah Tailwind agar pengaturan layout khusus receipt dapat diterapkan dengan benar. -->
+    <link rel="stylesheet" href="<?= asset('/assets/css/receipt.css') ?>">
+    <!-- Library html2canvas v1.4.1 disimpan secara lokal untuk menghindari ketergantungan pada CDN eksternal. -->
+    <script defer src="<?= asset('/assets/vendor/html2canvas/html2canvas.min.js') ?>"></script>
+    <!-- Script untuk menangani proses download receipt -->
+    <script defer src="<?= asset('/assets/js/receipt.js') ?>"></script>
 </head>
-<body class="receipt-page bg-slate-100 px-4 py-8
-             font-[Arial,sans-serif] text-slate-900
-             print:bg-white print:p-0">
 
-<main class="receipt mx-auto max-w-107.5
-             rounded-[14px] bg-white p-7.5
-             shadow-[0_8px_28px_rgba(0,0,0,.07)]">
+<body class="receipt-page bg-slate-100 px-4 py-8 font-[Arial,sans-serif] text-slate-900 print:bg-white print:p-0">
+
+<!-- Container receipt sekaligus target capture html2canvas -->
+<main
+    id="receipt-content"
+    data-booking-code="<?= receiptEscape($code) ?>"
+    class="receipt mx-auto max-w-107.5
+           rounded-[14px] bg-white p-7.5
+           shadow-[0_8px_28px_rgba(0,0,0,.07)]">
     <header class="text-center">
         <h1 class="m-0 text-3xl font-bold text-indigo-600">NovaPS</h1>
         <p class="my-1.25 text-xs text-slate-500">PLAYSTATION RENTAL</p>
@@ -357,18 +306,34 @@ $statusNote = match ($status) {
     </p>
 </main>
 
+
 <!-- Action Buttons (hidden saat print) -->
+<!-- Download receipt dilakukan langsung pada halaman ini
+     tanpa redirect ke halaman receipt tambahan. -->
 <div class="mx-auto my-5 flex max-w-107.5 justify-center gap-3 print:hidden">
-    <a class="receipt-action bg-white text-slate-700 hover:bg-slate-50"
-        href="/pages/order-detail.php?order=<?= rawurlencode($code) ?>">
+
+    <!-- Navigasi kembali ke detail pemesanan -->
+    <a class="receipt-action bg-white text-slate-700 hover:bg-slate-50" href="/pages/order-detail.php?order=<?= rawurlencode($code) ?>">
         Back to Order
     </a>
-    <button class="receipt-action bg-indigo-600 text-white hover:bg-indigo-700"
-        type="button"
-        onclick="window.location.href='/pages/receipt-pdf.php?order=<?= rawurlencode($code) ?>'">
-        Print Receipt
+
+    <!-- Tombol download receipt dalam format PNG.
+         Event handler dikelola melalui receipt.js. -->
+    <button id="download-receipt" class="receipt-action bg-indigo-600 text-white hover:bg-indigo-700" type="button">
+        Download Receipt
     </button>
+
 </div>
+
+<!-- Informasi proses download untuk customer.
+     aria-live membantu menyampaikan perubahan status
+     kepada pengguna screen reader. -->
+<p
+    id="receipt-download-status"
+    class="mx-auto max-w-107.5 text-center text-sm text-slate-500 print:hidden"
+    role="status"
+    aria-live="polite"
+></p>
 
 </body>
 </html>
