@@ -14,6 +14,7 @@
 
     const username = form.elements.username.value.trim();
     const password = form.elements.password.value;
+    const passwordField = form.elements.password;
 
     if (!username || !password) {
       errorElement.textContent =
@@ -62,6 +63,20 @@
 
       button.disabled = false;
       button.textContent = "Login";
+    }
+  });
+
+  // Tambahkan event listener untuk toggle password
+  document.addEventListener('DOMContentLoaded', () => {
+    const togglePassword = document.getElementById('toggle-password');
+    const passwordField = document.getElementById('password');
+
+    if (togglePassword && passwordField) {
+      togglePassword.addEventListener('click', () => {
+        const type = passwordField.type === 'password' ? 'text' : 'password';
+        passwordField.type = type;
+        togglePassword.querySelector('svg').classList.toggle('hidden');
+      });
     }
   });
 })();

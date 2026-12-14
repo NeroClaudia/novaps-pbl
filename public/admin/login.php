@@ -80,19 +80,26 @@ if (
           >
         </div>
 
-        <div class="mb-3">
+        <div class="mb-3 position-relative">
           <label for="password" class="mb-1 block">
             Password
           </label>
 
-          <input
-            type="password"
-            id="password"
-            name="password"
-            autocomplete="current-password"
-            required
-            class="field-input h-10"
-          >
+          <div class="relative">
+            <input
+              type="password"
+              id="password"
+              name="password"
+              autocomplete="current-password"
+              required
+              class="field-input h-10 w-full pl-10 pr-4"
+            >
+            <button type="button" class="absolute right-2 top-2.5 transform h-5 w-5 text-gray-500 focus:outline-none focus:text-gray-900" id="toggle-password">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 18a4.5 4.5 0 11-8.944-8.944 4.5 4.5 0 018.944 8.944z" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <p
