@@ -139,79 +139,18 @@ $statusNote = match ($status) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Receipt <?= receiptEscape($code) ?> - NovaPS</title>
+    <!-- Stylesheet utama aplikasi -->
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
+    <!-- Stylesheet khusus halaman receipt. Dimuat setelah Tailwind agar pengaturan layout khusus receipt dapat diterapkan dengan benar. -->
+    <link rel="stylesheet" href="<?= asset('/assets/css/receipt.css') ?>">
     <!-- Library html2canvas v1.4.1 disimpan secara lokal untuk menghindari ketergantungan pada CDN eksternal. -->
     <script defer src="<?= asset('/assets/vendor/html2canvas/html2canvas.min.js') ?>"></script>
     <!-- Script untuk menangani proses download receipt -->
     <script defer src="<?= asset('/assets/js/receipt.js') ?>"></script>
-
-
-    <!-- Pengaturan ukuran halaman khusus receipt.
-        Tidak memengaruhi halaman laporan admin. -->
-    <style>
-        /* Ukuran kertas khusus struk pembayaran */
-        @page {
-            size: 80mm 180mm;
-            margin: 0;
-        }
-
-        @page novaps-receipt {
-            size: 80mm 180mm;
-            margin: 0;
-        }
-
-        @media print {
-            /* Reset layout halaman website agar tidak
-            menghasilkan ruang kosong saat dicetak */
-            html,
-            body.receipt-page {
-                display: block !important;
-                width: 80mm !important;
-                min-width: 0 !important;
-                max-width: 80mm !important;
-
-                height: auto !important;
-                min-height: 0 !important;
-
-                margin: 0 !important;
-                padding: 0 !important;
-
-                background: white !important;
-            }
-
-            /* Menempatkan struk dari bagian atas halaman
-            dengan padding internal yang minimal */
-            body.receipt-page main.receipt {
-                display: block !important;
-                position: static !important;
-                box-sizing: border-box;
-
-                width: 80mm !important;
-                max-width: 80mm !important;
-
-                height: auto !important;
-                min-height: 0 !important;
-
-                margin: 0 !important;
-                padding: 3mm !important;
-
-                border: none !important;
-                border-radius: 0 !important;
-                box-shadow: none !important;
-            }
-
-            /* Menyembunyikan tombol aksi saat dicetak */
-            .receipt-action {
-                display: none !important;
-            }
-        }
-    </style>
-
-    <title>Receipt <?= receiptEscape($code) ?> - NovaPS</title>
 </head>
-<body class="receipt-page bg-slate-100 px-4 py-8
-             font-[Arial,sans-serif] text-slate-900
-             print:bg-white print:p-0">
+
+<body class="receipt-page bg-slate-100 px-4 py-8 font-[Arial,sans-serif] text-slate-900 print:bg-white print:p-0">
 
 <!-- Container receipt sekaligus target capture html2canvas -->
 <main

@@ -196,9 +196,9 @@
      ---------------------------------------- */
 
   .receipt-page .receipt-action {
-    /* Menyembunyikan tombol Back to Order dan Print Receipt
-     * sebagai perlindungan tambahan selain utility print:hidden */
-    display: none !important;
+      /* Menyembunyikan tombol Back to Order dan Download Receipt
+      * sebagai perlindungan tambahan selain utility print:hidden */
+      display: none !important;
   }
 }
 

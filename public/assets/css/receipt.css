@@ -1,0 +1,92 @@
+/**
+ * @file receipt.css
+ * @description Customer Receipt Stylesheet
+ *
+ * Menangani pengaturan layout khusus halaman receipt
+ * ketika dicetak melalui browser.
+ *
+ * Styling dasar receipt tetap menggunakan Tailwind CSS
+ * dan komponen yang tersedia pada src/components/print.css.
+ *
+ * File ini hanya dimuat pada halaman receipt.php sehingga
+ * tidak memengaruhi layout pencetakan laporan admin.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
+
+/* ==========================================
+   1. RECEIPT PAGE DEFINITION
+   ========================================== */
+
+/* Ukuran kertas khusus struk pembayaran */
+@page {
+    size: 80mm 180mm;
+    margin: 0;
+}
+
+
+/* ==========================================
+   2. RECEIPT PRINT LAYOUT
+   ========================================== */
+
+@media print {
+
+    /* Reset layout halaman website agar tidak
+       menghasilkan ruang kosong saat dicetak */
+    html,
+    body.receipt-page {
+        display: block !important;
+
+        width: 80mm !important;
+        min-width: 0 !important;
+        max-width: 80mm !important;
+
+        height: auto !important;
+        min-height: 0 !important;
+
+        margin: 0 !important;
+        padding: 0 !important;
+
+        background: white !important;
+    }
+
+    /* Menempatkan struk dari bagian atas halaman
+       dengan padding internal yang minimal */
+    body.receipt-page main.receipt {
+        display: block !important;
+        position: static !important;
+        box-sizing: border-box;
+
+        width: 80mm !important;
+        max-width: 80mm !important;
+
+        height: auto !important;
+        min-height: 0 !important;
+
+        margin: 0 !important;
+        padding: 3mm !important;
+
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* Menyembunyikan tombol aksi saat dicetak */
+    .receipt-page .receipt-action {
+        display: none !important;
+    }
+}
+
+
+/* ==========================================
+   3. DOWNLOAD BUTTON STATE
+   ========================================== */
+
+/* Memberikan feedback visual ketika proses
+   pembuatan gambar receipt sedang berlangsung. */
+.receipt-page #download-receipt:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
