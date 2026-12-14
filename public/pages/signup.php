@@ -191,8 +191,20 @@ $authPage = 'signup';
                 <img
                   data-preview
                   alt="ID Card preview"
-                  class="hidden h-full w-full object-contain"
+                  class="hidden h-full w-full object-cover"
                 />
+
+                <button
+                  type="button"
+                  data-clear-image
+                  aria-label="Remove ID card"
+                  class="hidden"
+                  style="position:absolute; top:6px; right:6px; z-index:10; width:24px; height:24px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,0.9); color:#64748b; cursor:pointer; border:none; padding:0; transition:background-color 0.15s, color 0.15s;"
+                  onmouseover="this.style.backgroundColor='#fff'; this.style.color='#dc2626';"
+                  onmouseout="this.style.backgroundColor='rgba(255,255,255,0.9)'; this.style.color='#64748b';"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+                </button>
 
                 <input
                   type="file"
