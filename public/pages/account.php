@@ -427,7 +427,8 @@ $initials = $initials ?: 'NP';
                     <label
                         for="idcard"
                         data-upload
-                        class="group/upload relative grid h-16 cursor-default place-items-center overflow-hidden rounded-md border-[1.5px] border-dashed border-slate-300 bg-slate-100 text-slate-400 transition-all duration-150 group-data-editing/field:cursor-pointer group-data-editing/field:bg-slate-50 group-data-editing/field:hover:border-indigo-500 group-data-editing/field:hover:bg-indigo-50 group-data-editing/field:hover:text-indigo-500 group-data-editing/field:focus-within:ring-[3px] group-data-editing/field:focus-within:ring-indigo-500/20 group-data-invalid/field:border-red-600 data-has-image:h-40"
+                        class="group/upload relative grid cursor-default place-items-center overflow-hidden rounded-md border-[1.5px] border-dashed border-slate-300 bg-slate-100 text-slate-400 transition-all duration-150 group-data-editing/field:cursor-pointer group-data-editing/field:bg-slate-50 group-data-editing/field:hover:border-indigo-500 group-data-editing/field:hover:bg-indigo-50 group-data-editing/field:hover:text-indigo-500 group-data-editing/field:focus-within:ring-[3px] group-data-editing/field:focus-within:ring-indigo-500/20 group-data-invalid/field:border-red-600 data-has-image:h-auto"
+                        style="min-height: 4rem; height: auto;"
                     >
 
                         <svg
