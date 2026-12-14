@@ -64,9 +64,8 @@
       preview.style.width = "100%";
       preview.style.height = "100%";
       preview.style.objectFit = "contain";
-
-      upload.setAttribute("data-has-image", "");
-      upload.style.minHeight = "160px";
+      upload.style.minHeight = "auto";
+      upload.style.height = "auto";
     } else {
       preview.removeAttribute("src");
 
