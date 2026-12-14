@@ -1,9 +1,32 @@
+/**
+ * @file password-toggle.js
+ * @description Shared Password Visibility Handler
+ *
+ * Menangani visibilitas password pada form autentikasi
+ * customer dan admin menggunakan satu modul bersama.
+ *
+ * FEATURES:
+ * - Toggle input password dan text.
+ * - Ikon eye dan eye-off.
+ * - Wrapper dan tombol dibuat secara dinamis.
+ * - Accessibility melalui ARIA attributes.
+ *
+ * SUPPORTED FORMS:
+ * - Customer Login
+ * - Customer Signup
+ * - Admin Login
+ *
+ * @author NovaPS Team
+ */
 (() => {
   "use strict";
 
+  // Inisialisasi password visibility pada form
+  // login customer, signup, dan login admin.
   const inputs = document.querySelectorAll(
-    '#login-form input[type="password"], ' +
-    '#signup-form input[type="password"]'
+      '#login-form input[type="password"], ' +
+      '#signup-form input[type="password"], ' +
+      '#admin-login-form input[type="password"]'
   );
 
   if (!inputs.length) return;

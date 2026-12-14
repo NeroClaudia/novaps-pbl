@@ -40,6 +40,10 @@ if (
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>">
   <script src="<?= asset('/assets/js/admin-login-ssr.js') ?>" defer></script>
+  <!-- Shared password visibility handler -->
+  <script src="<?= asset('/assets/js/shared/password-toggle.js') ?>" defer></script>
+  <!-- Admin authentication handler -->
+  <script src="<?= asset('/assets/js/admin-login-ssr.js') ?>" defer></script>
 </head>
 
 <body class="grid min-h-screen place-items-center bg-slate-900 p-4 text-slate-800">
@@ -80,27 +84,26 @@ if (
           >
         </div>
 
-        <div class="mb-3 position-relative">
-          <label for="password" class="mb-1 block">
-            Password
-          </label>
+          <!-- Password Field
+              Wrapper dan tombol password visibility dibuat
+              secara otomatis oleh shared/password-toggle.js. -->
+          <div class="mb-3">
 
-          <div class="relative">
-            <input
-              type="password"
-              id="password"
-              name="password"
-              autocomplete="current-password"
-              required
-              class="field-input h-10 w-full pl-10 pr-4"
-            >
-            <button type="button" class="absolute right-2 top-2.5 transform h-5 w-5 text-gray-500 focus:outline-none focus:text-gray-900" id="toggle-password">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 18a4.5 4.5 0 11-8.944-8.944 4.5 4.5 0 018.944 8.944z" />
-              </svg>
-            </button>
+              <label for="password" class="mb-1 block">
+                  Password
+              </label>
+
+              <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  autocomplete="current-password"
+                  required
+                  class="field-input h-10"
+              >
+
           </div>
-        </div>
+
 
         <p
           id="login-error"
