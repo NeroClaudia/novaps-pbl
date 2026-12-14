@@ -33,13 +33,13 @@ CREATE TABLE users
     CONSTRAINT chk_identity_reject_reason CHECK (
         (
             identity_status = 'Rejected'
-            AND identity_reject_reason IS NOT NULL
-            AND TRIM(identity_reject_reason) <> ''
+                AND identity_reject_reason IS NOT NULL
+                AND TRIM(identity_reject_reason) <> ''
         )
         OR
         (
             identity_status <> 'Rejected'
-            AND identity_reject_reason IS NULL
+                AND identity_reject_reason IS NULL
         )
     )
 );

@@ -35,28 +35,28 @@ CREATE TABLE payment (
     CHECK (
         (
             refund_status IN ('NotRequired', 'UnderReview')
-            AND refund_amount IS NULL
-            AND refund_received_at IS NULL
-            AND refunded_at IS NULL
-            AND refunded_by IS NULL
+                AND refund_amount IS NULL
+                AND refund_received_at IS NULL
+                AND refunded_at IS NULL
+                AND refunded_by IS NULL
         )
         OR
         (
             refund_status = 'Pending'
-            AND refund_amount IS NOT NULL
-            AND refund_amount > 0
-            AND refund_received_at IS NOT NULL
-            AND refunded_at IS NULL
-            AND refunded_by IS NULL
+                AND refund_amount IS NOT NULL
+                AND refund_amount > 0
+                AND refund_received_at IS NOT NULL
+                AND refunded_at IS NULL
+                AND refunded_by IS NULL
         )
         OR
         (
             refund_status = 'Refunded'
-            AND refund_amount IS NOT NULL
-            AND refund_amount > 0
-            AND refund_received_at IS NOT NULL
-            AND refunded_at IS NOT NULL
-            AND refunded_at >= refund_received_at
+                AND refund_amount IS NOT NULL
+                AND refund_amount > 0
+                AND refund_received_at IS NOT NULL
+                AND refunded_at IS NOT NULL
+                AND refunded_at >= refund_received_at
         )
     ),
 
