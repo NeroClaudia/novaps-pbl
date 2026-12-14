@@ -365,7 +365,7 @@ $statusNote = match ($status) {
     </a>
     <button class="receipt-action bg-indigo-600 text-white hover:bg-indigo-700"
         type="button"
-        onclick="window.print()">
+        onclick="window.location.href='/pages/receipt-pdf.php?order=<?= rawurlencode($code) ?>'">
         Print Receipt
     </button>
 </div>
