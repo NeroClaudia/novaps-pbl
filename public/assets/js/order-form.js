@@ -910,11 +910,15 @@ function handleScheduleChange() {
   scheduledDate.addEventListener("change", handleScheduleChange);
 
   // Membuka kalender saat area input (termasuk bagian teks putih) diklik,
-  // bukan hanya saat ikon kalendar diklik.
-  scheduledDate.addEventListener("click", (e) => {
+  // dengan mencegah highlight tanggal (biru) dan memastikan focus sebelum membuka kalender.
+  scheduledDate.addEventListener("mousedown", (e) => {
     if (e.target === scheduledDate) {
       e.preventDefault();
-      scheduledDate.showPicker();
+      scheduledDate.focus();
+      // Berikan jeda kecil untuk fokus diterapkan sebelum membuka kalender
+      setTimeout(() => {
+        scheduledDate.showPicker();
+      }, 0);
     }
   });
 
