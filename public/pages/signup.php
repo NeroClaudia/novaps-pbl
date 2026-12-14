@@ -161,7 +161,7 @@ $authPage = 'signup';
               <label
                 for="idcard"
                 data-upload
-                class="group/upload relative grid h-32.5
+                class="group/upload relative grid
                       cursor-pointer place-items-center overflow-hidden
                       rounded-[10px] border-[1.5px] border-dashed
                       border-slate-300 bg-slate-50 text-slate-400
@@ -171,6 +171,7 @@ $authPage = 'signup';
                       focus-within:ring-[3px]
                       focus-within:ring-indigo-500/20
                       group-data-invalid/field:border-red-600"
+                style="min-height: 2.75rem; height: auto;"
               >
                 <svg
                   data-upload-placeholder
@@ -191,7 +192,7 @@ $authPage = 'signup';
                 <img
                   data-preview
                   alt="ID Card preview"
-                  class="hidden h-full w-full object-cover"
+                  class="hidden h-full w-full object-contain"
                 />
 
                 <button
