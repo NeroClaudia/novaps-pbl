@@ -913,6 +913,7 @@ function handleScheduleChange() {
   // bukan hanya saat ikon kalendar diklik.
   scheduledDate.addEventListener("click", (e) => {
     if (e.target === scheduledDate) {
+      e.preventDefault();
       scheduledDate.showPicker();
     }
   });
