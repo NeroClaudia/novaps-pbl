@@ -64,6 +64,12 @@
       preview.style.width = "100%";
       preview.style.height = "100%";
       preview.style.objectFit = "contain";
+
+      const placeholder = upload.querySelector("svg");
+      if (placeholder) {
+        placeholder.style.display = "none";
+      }
+
       upload.style.minHeight = "auto";
       upload.style.height = "auto";
     } else {
