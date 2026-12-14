@@ -517,6 +517,121 @@ function detail_timeline_date(?string $value): string
         ->format('d M Y, H:i') . ' WIB';
 }
 
+/**
+ * Helper: Format durasi rental dengan singular/plural.
+ *
+ * @param int $days Durasi rental dalam hari.
+ * @return string Label durasi untuk tampilan customer.
+ */
+function detail_duration(int $days): string
+{
+    return $days . ($days === 1 ? ' day' : ' days');
+}
+
+/**
+ * Helper: Mengubah kategori perangkat menjadi nama
+ * yang lebih mudah dipahami oleh customer.
+ *
+ * @param string $category Kategori perangkat.
+ * @return string Nama kategori untuk tampilan.
+ */
+function detail_device_label(string $category): string
+{
+    return match ($category) {
+        'PS3' => 'PlayStation 3',
+        'PS4' => 'PlayStation 4',
+        default => $category
+    };
+}
+
+/**
+ * Helper: Konfigurasi label dan warna status pembayaran.
+ *
+ * Hanya digunakan untuk presentation layer.
+ * Tidak mengubah nilai status pembayaran pada database.
+ */
+function detail_payment_badge(string $status): array
+{
+    return match ($status) {
+        'Paid' => [
+            'label' => 'Paid',
+            'tone' => 'success'
+        ],
+        'AwaitingVerification' => [
+            'label' => 'Awaiting Verification',
+            'tone' => 'warning'
+        ],
+        'Pending' => [
+            'label' => 'Pending Payment',
+            'tone' => 'warning'
+        ],
+        'Expired' => [
+            'label' => 'Expired',
+            'tone' => 'danger'
+        ],
+        'Rejected' => [
+            'label' => 'Rejected',
+            'tone' => 'danger'
+        ],
+        'Cancelled' => [
+            'label' => 'Cancelled',
+            'tone' => 'danger'
+        ],
+        default => [
+            'label' => $status,
+            'tone' => 'neutral'
+        ]
+    };
+}
+
+/**
+ * Helper: Konfigurasi label dan warna status rental.
+ *
+ * Status Booked ditampilkan sebagai Reserved agar
+ * customer lebih mudah memahami kondisi perangkat.
+ */
+function detail_rental_badge(string $status): array
+{
+    return match ($status) {
+        'Booked' => [
+            'label' => 'Reserved',
+            'tone' => 'warning'
+        ],
+        'Rented' => [
+            'label' => 'In Progress',
+            'tone' => 'info'
+        ],
+        'Returned' => [
+            'label' => 'Returned',
+            'tone' => 'success'
+        ],
+        'Overdue' => [
+            'label' => 'Overdue',
+            'tone' => 'danger'
+        ],
+        'Cancelled' => [
+            'label' => 'Cancelled',
+            'tone' => 'danger'
+        ],
+        default => [
+            'label' => $status,
+            'tone' => 'neutral'
+        ]
+    };
+}
+
+// Konfigurasi badge pembayaran untuk ringkasan order.
+$paymentBadge = detail_payment_badge($status);
+
+// Hak akses receipt mengikuti aturan pembayaran sebelumnya.
+$canViewReceipt = (
+    $booking['payment_method'] === 'Cash'
+    && in_array($status, ['Pending', 'Paid'], true)
+) || (
+    $booking['payment_method'] === 'QRIS'
+    && in_array($status, ['AwaitingVerification', 'Paid'], true)
+);
+
 ?>
 
 <!doctype html>
@@ -530,6 +645,7 @@ function detail_timeline_date(?string $value): string
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="<?= asset('/assets/css/tailwind.css') ?>" />
+    <link rel="stylesheet" href="<?= asset('/assets/css/customer-order-detail.css') ?>">
     <script src="/assets/js/shared/session.js" data-require-login="/pages/login.php"></script>
 
     <?php require __DIR__ . '/../../app/partials/popup-assets.php'; ?>
@@ -541,11 +657,11 @@ function detail_timeline_date(?string $value): string
     data-logout-redirect="/index.php"
   >
     <?php require __DIR__ . '/../../app/partials/navbar.php'; ?>
-    <main class="mx-auto w-160 max-w-[calc(100%-2rem)] pt-6 pb-16">
+    <main class="customer-order-detail">
 
       <?php require __DIR__ . '/../../app/partials/back-button.php'; ?>
 
-      <section class="rounded-lg border border-slate-200 bg-white p-6">
+      <section class="cod-container">
         <!-- Status Badge SVG (circle dengan glyph cross/check/clock) -->
         <svg
           id="badge"
@@ -701,258 +817,572 @@ function detail_timeline_date(?string $value): string
         </section>
 
         <!-- Order Details Rows -->
-        <div id="rows" class="mt-4 border-t border-slate-300 pt-1.5">
+        <!-- Informasi order dikelompokkan berdasarkan konteks
+            agar lebih mudah dipahami oleh customer. -->
+        <div id="rows" class="cod-details">
 
-            <?php
-            $rows = [
-                'Order ID' => $booking['booking_code'],
-                'Payment Status' => $status,
-                'Customer' => $booking['customer']['full_name'],
-                'Address' => $booking['customer']['address'],
-                'Order Date' => (new DateTimeImmutable(
-                    $booking['created_at']
-                ))
-                    ->setTimezone(new DateTimeZone('Asia/Jakarta'))
-                    ->format('d M Y, H:i') . ' WIB',
-                'Booking Type' => $isPreOrder
-                    ? 'Pre-order'
-                    : 'Rent Now',
-                'Delivery Schedule' => $scheduledDelivery
-            ];
+            <!-- ==========================================
+                Booking Overview
+                ========================================== -->
+            <section class="cod-card" aria-labelledby="booking-heading">
 
-            if ($view['reason'] !== '') {
-                $rows['Reason'] = $view['reason'];
-            }
-            ?>
+                <div class="cod-card-header">
 
-            <?php foreach ($rows as $label => $value): ?>
+                    <div>
+                        <h2 id="booking-heading" class="cod-eyebrow">
+                            Order Details
+                        </h2>
 
-                <div class="flex justify-between gap-4 py-0.5 text-base">
-                    <span><?= detail_escape($label) ?></span>
-                    <span class="text-right wrap-break-word">
-                        <?= detail_escape((string) $value) ?>
-                    </span>
-                </div>
+                        <p class="cod-booking-code">
+                            #<?= detail_escape($bookingCode) ?>
+                        </p>
 
-            <?php endforeach; ?>
-
-            <!-- Items Loop -->
-            <?php foreach ($booking['items'] as $index => $item): ?>
-
-                <div class="my-1.5 border-t border-slate-300"></div>
-
-                <div class="flex justify-between gap-4 py-0.5">
-                    <span>Unit #<?= $index + 1 ?></span>
-                    <span><?= detail_escape($item['category']) ?></span>
-                </div>
-
-                <div class="flex justify-between gap-4 py-0.5">
-                    <span>Duration</span>
-                    <span><?= $item['duration_days'] ?> day(s)</span>
-                </div>
-
-                <div class="flex justify-between gap-4 py-0.5">
-                    <span>Price</span>
-                    <span><?= detail_money($item['total_cost']) ?></span>
-                </div>
-
-                <?php
-                $rentalStatus = $item['rental_status'];
-
-                // Warna berdasarkan rental status
-                $rentalColor = match ($rentalStatus) {
-                    'Rented' => '#16a34a',
-                    'Overdue' => '#dc2626',
-                    'Returned' => '#16a34a',
-                    'Cancelled' => '#dc2626',
-                    default => '#d97706'
-                };
-
-                // Helper format rental date
-                $formatRentalDate = static function (
-                    ?string $value
-                ): string {
-                    if ($value === null) {
-                        return '—';
-                    }
-
-                    return (new DateTimeImmutable($value))
-                        ->setTimezone(new DateTimeZone('Asia/Jakarta'))
-                        ->format('d M Y, H:i');
-                };
-                ?>
-
-                <div class="flex justify-between gap-4 py-0.5">
-                    <span>Rental Status</span>
-
-                    <span
-                        class="font-semibold"
-                        style="color: <?= $rentalColor ?>;"
-                    >
-                        <?= detail_escape($rentalStatus) ?>
-                    </span>
-                </div>
-
-                <?php if ($rentalStatus !== 'Cancelled'): ?>
-
-                    <div class="flex justify-between gap-4 py-0.5">
-
-                        <span>
-                            <?= $rentalStatus === 'Booked'
-                                ? 'Expected Start'
-                                : 'Rental Start' ?>
-                        </span>
-
-                        <span class="text-right">
-
-                            <?php if (
-                                $rentalStatus === 'Booked' &&
-                                !$isPreOrder
-                            ): ?>
-
-                                Upon delivery
-
-                            <?php else: ?>
-
-                                <?= detail_escape(
-                                    $formatRentalDate($item['start_time'])
-                                ) ?> WIB
-
-                            <?php endif; ?>
-
-                        </span>
-
-                    </div>
-
-                    <div class="flex justify-between gap-4 py-0.5">
-
-                        <span>
-                            <?= $rentalStatus === 'Booked'
-                                ? 'Expected Return'
-                                : 'Return Deadline' ?>
-                        </span>
-
-                        <span class="text-right">
-
-                            <?php if (
-                                $rentalStatus === 'Booked' &&
-                                !$isPreOrder
-                            ): ?>
-
-                                <?= (int) $item['duration_days'] ?>
-                                day(s) after delivery
-
-                            <?php else: ?>
-
-                                <?= detail_escape(
-                                    $formatRentalDate($item['end_time'])
-                                ) ?> WIB
-
-                            <?php endif; ?>
-
-                        </span>
-
-                    </div>
-
-                <?php endif; ?>
-
-                <?php if ($item['returned_at'] !== null): ?>
-                    <div class="flex justify-between gap-4 py-0.5">
-                        <span>Returned At</span>
-                        <span class="text-right">
+                        <p class="cod-muted">
+                            Placed on
                             <?= detail_escape(
-                                $formatRentalDate($item['returned_at'])
+                                detail_timeline_date($booking['created_at'])
                             ) ?>
-                        </span>
-                    </div>
-                <?php endif; ?>
-
-                <?php if ($item['late_fee'] > 0): ?>
-                    <div class="flex justify-between gap-4 py-1 text-sm">
-                        <span class="font-semibold text-red-600">
-                            Late Fee
-                        </span>
-
-                        <span class="font-semibold text-red-600">
-                            <?= detail_money($item['late_fee']) ?>
-                        </span>
+                        </p>
                     </div>
 
-                    <div class="flex justify-between gap-4 py-1 text-sm">
-                        <span>Late Fee Status</span>
-
-                        <span>
-                            <?= $item['late_fee_paid_at'] !== null
-                                ? 'Paid'
-                                : 'Unpaid' ?>
-                        </span>
-                    </div>
-                <?php endif; ?>
-
-            <?php endforeach; ?>
-
-            <div class="my-1.5 border-t border-slate-300"></div>
-
-            <div class="flex justify-between gap-4 py-0.5">
-                <span>Rental Subtotal</span>
-
-                <span>
-                    <?= detail_money($booking['rental_subtotal']) ?>
-                </span>
-            </div>
-
-            <div class="flex justify-between gap-4 py-0.5">
-                <span>Shipping Cost</span>
-
-                <span>
-                    <?= detail_money($booking['shipping_cost']) ?>
-                </span>
-            </div>
-
-            <?php if ($booking['delivery_distance_meters'] !== null): ?>
-
-                <div class="flex justify-between gap-4 py-1 text-sm text-slate-500">
-
-                    <span>Estimated Delivery Distance</span>
-
-                    <span>
-                        <?= number_format(
-                            $booking['delivery_distance_meters'] / 1000,
-                            2,
-                            '.',
-                            ''
-                        ) ?> km
+                    <!-- Status pembayaran -->
+                    <span
+                        class="cod-badge"
+                        data-tone="<?= detail_escape($paymentBadge['tone']) ?>"
+                    >
+                        <?= detail_escape($paymentBadge['label']) ?>
                     </span>
 
                 </div>
 
-            <?php endif; ?>
+                <!-- Informasi jadwal pengiriman.
+                    Booking yang sudah dikirim atau selesai tetap
+                    menampilkan jadwal awal sebagai informasi order. -->
+                <div class="cod-schedule">
 
-            <div class="my-1.5 border-t border-slate-300"></div>
+                    <div class="cod-schedule-icon" aria-hidden="true">
+                        <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect x="3" y="5" width="18" height="16" rx="2"/>
+                            <path d="M16 3v4M8 3v4M3 10h18"/>
+                            <path d="M8 15h2m4 0h2"/>
+                        </svg>
+                    </div>
 
-            <div class="flex justify-between gap-4 pt-1.5 font-display font-bold">
+                    <div class="cod-schedule-content">
 
-                <span>Total Payment</span>
+                        <span class="cod-schedule-label">
+                            <?= $isPreOrder
+                                ? 'Scheduled Delivery'
+                                : 'Delivery Schedule' ?>
+                        </span>
 
-                <span>
-                    <?= detail_money($booking['total_cost']) ?>
-                </span>
+                        <strong class="cod-schedule-date">
+                            <?= detail_escape($scheduledDelivery) ?>
+                        </strong>
 
-            </div>
+                    </div>
+
+                    <span class="cod-booking-type">
+                        <?= $isPreOrder ? 'Pre-order' : 'Rent Now' ?>
+                    </span>
+
+                </div>
+
+                <!-- Alasan pembatalan atau penolakan jika tersedia -->
+                <?php if ($view['reason'] !== ''): ?>
+
+                    <div class="cod-alert" data-tone="danger">
+
+                        <strong>Reason</strong>
+
+                        <p>
+                            <?= detail_escape($view['reason']) ?>
+                        </p>
+
+                    </div>
+
+                <?php endif; ?>
+
+            </section>
+
+            <!-- ==========================================
+                Delivery Information
+                ========================================== -->
+            <section class="cod-card" aria-labelledby="delivery-heading">
+
+                <div class="cod-section-heading">
+
+                    <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/>
+                        <circle cx="12" cy="10" r="3"/>
+                    </svg>
+
+                    <h2 id="delivery-heading">
+                        Delivery Information
+                    </h2>
+
+                </div>
+
+                <dl class="cod-delivery-details">
+
+                    <div class="cod-field">
+
+                        <dt>Recipient</dt>
+
+                        <dd>
+                            <?= detail_escape(
+                                $booking['customer']['full_name']
+                            ) ?>
+                        </dd>
+
+                    </div>
+
+                    <!-- Alamat ditampilkan secara vertikal agar
+                        alamat panjang tidak dipaksa rata kanan. -->
+                    <div class="cod-field">
+
+                        <dt>Delivery Address</dt>
+
+                        <dd class="cod-address">
+                            <?= detail_escape(
+                                $booking['customer']['address']
+                            ) ?>
+                        </dd>
+
+                    </div>
+
+                    <!-- Estimated Distance (jika tersedia) -->
+                    <?php if ($booking['delivery_distance_meters'] !== null): ?>
+
+                        <div class="cod-field">
+
+                            <dt>Estimated Delivery Distance</dt>
+
+                            <dd>
+                                <?= number_format(
+                                    $booking['delivery_distance_meters'] / 1000,
+                                    2,
+                                    '.',
+                                    ''
+                                ) ?> km
+                            </dd>
+
+                        </div>
+
+                    <?php endif; ?>
+
+                </dl>
+
+            </section>
+
+            <!-- ==========================================
+                Rental Details
+                ========================================== -->
+            <section class="cod-card" aria-labelledby="rental-heading">
+
+                <div class="cod-card-header">
+
+                    <div class="cod-section-heading">
+
+                        <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect x="2" y="6" width="20" height="12" rx="5"/>
+                            <path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>
+                        </svg>
+
+                        <h2 id="rental-heading">
+                            Rental Details
+                        </h2>
+
+                    </div>
+
+                    <span class="cod-muted">
+                        <?= $totalItems ?>
+                        <?= $totalItems === 1 ? 'unit' : 'units' ?>
+                    </span>
+
+                </div>
+
+                <div class="cod-rental-list">
+
+                    <!-- Items Loop -->
+                    <?php foreach ($booking['items'] as $index => $item): ?>
+
+                        <?php
+                        $rentalStatus = $item['rental_status'];
+
+                        // Konfigurasi badge berdasarkan rental status.
+                        $rentalBadge = detail_rental_badge($rentalStatus);
+
+                        $durationLabel = detail_duration(
+                            (int) $item['duration_days']
+                        );
+
+                        // Rent Now yang belum dikirim belum memiliki
+                        // waktu mulai rental aktual.
+                        $startsUponDelivery =
+                            $rentalStatus === 'Booked' && !$isPreOrder;
+                        ?>
+
+                        <article class="cod-rental-item">
+
+                            <!-- Identitas perangkat dan biaya rental -->
+                            <div class="cod-rental-header">
+
+                                <div class="cod-device-icon" aria-hidden="true">
+
+                                    <svg
+                                        width="26"
+                                        height="26"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    >
+                                        <rect x="2" y="6" width="20" height="12" rx="5"/>
+                                        <path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>
+                                    </svg>
+
+                                </div>
+
+                                <div class="cod-device-info">
+
+                                    <h3>
+                                        <?= detail_escape(
+                                            detail_device_label($item['category'])
+                                        ) ?>
+                                    </h3>
+
+                                    <p class="cod-muted">
+                                        Unit #<?= $index + 1 ?>
+                                        &middot;
+                                        <?= detail_escape($durationLabel) ?>
+                                    </p>
+
+                                </div>
+
+                                <div class="cod-device-price">
+
+                                    <strong>
+                                        <?= detail_money(
+                                            (float) $item['total_cost']
+                                        ) ?>
+                                    </strong>
+
+                                    <span
+                                        class="cod-badge"
+                                        data-tone="<?= detail_escape(
+                                            $rentalBadge['tone']
+                                        ) ?>"
+                                    >
+                                        <?= detail_escape(
+                                            $rentalBadge['label']
+                                        ) ?>
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                            <!-- Periode rental.
+                                Informasi jadwal disembunyikan jika
+                                item rental telah dibatalkan. -->
+                            <?php if ($rentalStatus !== 'Cancelled'): ?>
+
+                                <dl class="cod-rental-schedule">
+
+                                    <div class="cod-field">
+
+                                        <dt>
+                                            <?= $rentalStatus === 'Booked'
+                                                ? 'Expected Start'
+                                                : 'Rental Start' ?>
+                                        </dt>
+
+                                        <dd>
+                                            <?php if ($startsUponDelivery): ?>
+
+                                                Upon delivery
+
+                                            <?php else: ?>
+
+                                                <?= detail_escape(
+                                                    detail_timeline_date(
+                                                        $item['start_time']
+                                                    )
+                                                ) ?>
+
+                                            <?php endif; ?>
+                                        </dd>
+
+                                    </div>
+
+                                    <div class="cod-field">
+
+                                        <dt>
+                                            <?= $rentalStatus === 'Booked'
+                                                ? 'Expected Return'
+                                                : 'Return Deadline' ?>
+                                        </dt>
+
+                                        <dd>
+                                            <?php if ($startsUponDelivery): ?>
+
+                                                <?= detail_escape(
+                                                    $durationLabel
+                                                ) ?> after delivery
+
+                                            <?php else: ?>
+
+                                                <?= detail_escape(
+                                                    detail_timeline_date(
+                                                        $item['end_time']
+                                                    )
+                                                ) ?>
+
+                                            <?php endif; ?>
+                                        </dd>
+
+                                    </div>
+
+                                </dl>
+
+                            <?php endif; ?>
+
+                            <!-- Waktu pengembalian aktual -->
+                            <?php if ($item['returned_at'] !== null): ?>
+
+                                <div class="cod-return-info">
+
+                                    <span>Returned At</span>
+
+                                    <strong>
+                                        <?= detail_escape(
+                                            detail_timeline_date(
+                                                $item['returned_at']
+                                            )
+                                        ) ?>
+                                    </strong>
+
+                                </div>
+
+                            <?php endif; ?>
+
+                            <!-- Informasi denda keterlambatan.
+                                Nominal dan status tetap menggunakan
+                                hasil perhitungan backend sebelumnya. -->
+                            <?php if ($item['late_fee'] > 0): ?>
+
+                                <div class="cod-late-fee">
+
+                                    <div class="cod-summary-row">
+
+                                        <span>Late Fee</span>
+
+                                        <strong>
+                                            <?= detail_money(
+                                                (float) $item['late_fee']
+                                            ) ?>
+                                        </strong>
+
+                                    </div>
+
+                                    <div class="cod-summary-row">
+
+                                        <span>Late Fee Status</span>
+
+                                        <span
+                                            class="cod-badge"
+                                            data-tone="<?= $item['late_fee_paid_at'] !== null
+                                                ? 'success'
+                                                : 'danger' ?>"
+                                        >
+                                            <?= $item['late_fee_paid_at'] !== null
+                                                ? 'Paid'
+                                                : 'Unpaid' ?>
+                                        </span>
+
+                                    </div>
+
+                                </div>
+
+                            <?php endif; ?>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+            </section>
+
+            <!-- ==========================================
+                Payment Summary
+                ========================================== -->
+            <section class="cod-card" aria-labelledby="payment-heading">
+
+                <div class="cod-section-heading">
+
+                    <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <rect x="2" y="5" width="20" height="14" rx="2"/>
+                        <path d="M2 10h20M6 15h4"/>
+                    </svg>
+
+                    <h2 id="payment-heading">
+                        Payment Summary
+                    </h2>
+
+                </div>
+
+                <dl class="cod-payment-breakdown">
+
+                    <div class="cod-summary-row">
+
+                        <dt>Payment Method</dt>
+
+                        <dd>
+                            <?= detail_escape($booking['payment_method']) ?>
+                        </dd>
+
+                    </div>
+
+                    <div class="cod-summary-row">
+
+                        <dt>Rental Subtotal</dt>
+
+                        <dd>
+                            <?= detail_money(
+                                (float) $booking['rental_subtotal']
+                            ) ?>
+                        </dd>
+
+                    </div>
+
+                    <div class="cod-summary-row">
+
+                        <dt>Shipping Cost</dt>
+
+                        <dd>
+                            <?= detail_money(
+                                (float) $booking['shipping_cost']
+                            ) ?>
+                        </dd>
+
+                    </div>
+
+                </dl>
+
+                <!-- Order Total merupakan total biaya pesanan,
+                    bukan nominal pembayaran yang telah diterima.
+                    Denda keterlambatan ditampilkan secara terpisah. -->
+                <div class="cod-payment-total">
+
+                    <div>
+
+                        <span class="cod-total-label">
+                            Order Total
+                        </span>
+
+                        <p class="cod-muted">
+                            <?= $isPaid
+                                ? 'Payment verified'
+                                : detail_escape($paymentBadge['label']) ?>
+                        </p>
+
+                    </div>
+
+                    <strong class="cod-total-amount">
+                        <?= detail_money(
+                            (float) $booking['total_cost']
+                        ) ?>
+                    </strong>
+
+                </div>
+
+            </section>
 
         </div>
 
-        <p
-          id="note"
-          class="mx-auto mt-8 max-w-xs text-center text-slate-500"
-        ><?= detail_escape($view['note']) ?></p>
+
+        <!-- Informasi tambahan berdasarkan kondisi order.
+            Jadwal pre-order yang sudah ditampilkan pada
+            Booking Overview tidak perlu ditampilkan ulang. -->
+        <?php if (
+            $view['note'] !== ''
+            && !($isConfirmed && $isPreOrder)
+        ): ?>
+
+            <div id="note" class="cod-order-note">
+
+                <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 11v5M12 8h.01"/>
+                </svg>
+
+                <p>
+                    <?= detail_escape($view['note']) ?>
+                </p>
+
+            </div>
+
+        <?php endif; ?>
 
         <!-- Refund Information Section (hanya jika needsPaymentAssistance) -->
         <?php if ($needsPaymentAssistance): ?>
 
-            <section class="mx-auto mt-5 max-w-lg space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-left">
+            <section class="cod-card cod-refund space-y-3">
 
-                <h3 class="font-semibold">
+                <h3 class="cod-section-title">
                     Refund Information
                 </h3>
 
@@ -1046,73 +1476,201 @@ function detail_timeline_date(?string $value): string
         <?php endif; ?>
 
         <!-- Action Buttons -->
-        <div class="mt-4 flex flex-wrap justify-center gap-4 sm:gap-6">
+        <!-- Tombol utama disesuaikan dengan kondisi transaksi
+            agar customer mengetahui tindakan berikutnya. -->
+        <section class="cod-card cod-actions">
 
-            <?php if ($orderSupportUrl !== null): ?>
+            <h2 class="cod-section-title">
+                Order Actions
+            </h2>
+
+            <!-- ==========================================
+                Primary Action
+                ========================================== -->
+            <div class="cod-primary-actions">
+
+                <?php if (
+                    $status === 'Pending'
+                    && $booking['payment_method'] === 'QRIS'
+                ): ?>
+
+                    <!-- Melanjutkan pembayaran QRIS -->
+                    <a
+                        href="/pages/payment.php?order=<?= rawurlencode($bookingCode) ?>"
+                        class="cod-button cod-button-primary"
+                    >
+                        Pay Now
+                    </a>
+
+                <?php elseif (
+                    $isPaid && ($hasRented || $hasOverdue)
+                ): ?>
+
+                    <!-- Rental aktif atau overdue -->
+                    <a
+                        href="/pages/time-remaining.php"
+                        class="cod-button cod-button-primary"
+                    >
+                        Time Remaining
+                    </a>
+
+                <?php elseif (
+                    $needsPaymentAssistance
+                    && in_array(
+                        $refundStatus,
+                        ['UnderReview', 'Pending'],
+                        true
+                    )
+                    && $orderSupportUrl !== null
+                ): ?>
+
+                    <!-- Bantuan refund menjadi prioritas utama -->
+                    <a
+                        href="<?= detail_escape($orderSupportUrl) ?>"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="cod-button cod-button-support"
+                    >
+                        Contact Admin for Refund
+                    </a>
+
+                <?php elseif ($isTerminal): ?>
+
+                    <!-- Booking yang sudah tidak dapat dilanjutkan -->
+                    <a
+                        href="/pages/order-form.php"
+                        class="cod-button cod-button-primary"
+                    >
+                        Order Again
+                    </a>
+
+                <?php elseif ($canViewReceipt): ?>
+
+                    <!-- Membuka halaman receipt sebelum mencetak -->
+                    <a
+                        href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
+                        class="cod-button cod-button-primary"
+                    >
+                        <svg
+                            width="19"
+                            height="19"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                            <path d="M6 14h12v7H6zM17 12h.01"/>
+                        </svg>
+
+                        <?= $isPaid
+                            ? 'View & Print Receipt'
+                            : 'View Receipt' ?>
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
+
+            <!-- ==========================================
+                Secondary Actions
+                ========================================== -->
+            <div class="cod-secondary-actions">
 
                 <a
-                    href="<?= detail_escape($orderSupportUrl) ?>"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="btn inline-flex items-center justify-center gap-2 bg-green-600 px-6 py-2.5 text-base font-semibold text-white hover:bg-green-700"
+                    href="/pages/order-status.php"
+                    class="cod-button cod-button-secondary"
                 >
-                    Contact Admin via WhatsApp
+                    My Orders
                 </a>
 
-            <?php else: ?>
+                <?php if ($orderSupportUrl !== null): ?>
 
-                <p class="w-full text-center text-sm text-slate-500">
+                    <a
+                        href="<?= detail_escape($orderSupportUrl) ?>"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="cod-button cod-button-whatsapp"
+                    >
+                        <svg
+                            width="19"
+                            height="19"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.6A9 9 0 1 1 21 11.5Z"/>
+                            <path d="M8 10h8M8 14h5"/>
+                        </svg>
+
+                        Contact Admin
+                    </a>
+
+                <?php endif; ?>
+
+                <!-- Receipt tetap dapat diakses saat tombol utama
+                    digunakan untuk Time Remaining. -->
+                <?php if (
+                    $canViewReceipt
+                    && $isPaid
+                    && ($hasRented || $hasOverdue)
+                ): ?>
+
+                    <a
+                        href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>"
+                        class="cod-button cod-button-secondary"
+                    >
+                        View & Print Receipt
+                    </a>
+
+                <?php endif; ?>
+
+                <!-- Order Again tetap tersedia ketika bantuan
+                    refund menjadi tindakan utama. -->
+                <?php if (
+                    $isTerminal
+                    && $needsPaymentAssistance
+                    && in_array(
+                        $refundStatus,
+                        ['UnderReview', 'Pending'],
+                        true
+                    )
+                    && $orderSupportUrl !== null
+                ): ?>
+
+                    <a
+                        href="/pages/order-form.php"
+                        class="cod-button cod-button-secondary"
+                    >
+                        Order Again
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
+
+            <!-- Fallback jika WhatsApp belum dikonfigurasi -->
+            <?php if ($orderSupportUrl === null): ?>
+
+                <p class="cod-muted cod-support-note">
                     WhatsApp support is currently unavailable.
                 </p>
 
             <?php endif; ?>
 
-            <?php
-                // Print Receipt button: Cash (Pending/Paid) atau QRIS (AwaitingVerification/Paid)
-                if (($booking['payment_method'] === 'Cash' && in_array($status, ['Pending', 'Paid'], true))
-                        ||
-                    ($booking['payment_method'] === 'QRIS'
-                && in_array($status, ['AwaitingVerification', 'Paid'], true))
-
-            ):?>
-
-                <a href="/pages/receipt.php?order=<?= rawurlencode($bookingCode) ?>" class="btn btn-indigo px-6 py-2.5 text-base font-semibold">
-                    Print Receipt
-                </a>
-            <?php endif; ?>
-
-            <a href="/index.php"
-            class="btn border-2 border-slate-400 bg-white px-6 py-2.5 text-base font-semibold text-slate-500">
-                Back to the home page
+            <!-- Navigasi kembali ke homepage -->
+            <a href="/index.php" class="cod-home-link">
+                Back to homepage
             </a>
 
-            <a href="/pages/order-status.php" class="btn border-2 border-slate-400 bg-white px-6 py-2.5 text-base font-semibold text-slate-500">
-                Order Status
-            </a>
-
-            <?php if ($status === 'Paid' && ($hasRented || $hasOverdue)): ?>
-                <a href="/pages/time-remaining.php" class="btn btn-indigo px-6 py-2.5 text-base font-semibold">
-                    Time Remaining
-                </a>
-            <?php endif; ?>
-
-            <?php if (in_array($status, ['Expired', 'Cancelled', 'Rejected'], true)): ?>
-
-                <a href="/pages/order-form.php"
-                class="btn btn-indigo px-6 py-2.5 text-base font-semibold">
-                    Order Again
-                </a>
-
-            <?php elseif ($status === 'Pending' && $booking['payment_method'] === 'QRIS'): ?>
-
-                <a href="/pages/payment.php?order=<?= rawurlencode($bookingCode) ?>"
-                class="btn btn-indigo px-6 py-2.5 text-base font-semibold">
-                    Pay Now
-                </a>
-
-            <?php endif; ?>
-
-        </div>
+        </section>
       </section>
     </main>
   </body>

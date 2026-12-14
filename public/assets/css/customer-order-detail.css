@@ -1,0 +1,928 @@
+/**
+ * @file customer-order-detail.css
+ * @description Customer Order Detail Page Styling
+ *
+ * Mengatur tampilan halaman detail pemesanan customer,
+ * termasuk informasi booking, pengiriman, perangkat,
+ * pembayaran, refund, dan tombol navigasi.
+ *
+ * COMPONENTS:
+ * - Page Layout
+ * - Information Cards
+ * - Booking Overview
+ * - Status Badges
+ * - Delivery Information
+ * - Rental Items
+ * - Payment Summary
+ * - Refund Information
+ * - Order Notes
+ * - Action Buttons
+ * - Responsive Layout
+ *
+ * Seluruh styling menggunakan scope .customer-order-detail
+ * untuk mencegah konflik dengan halaman NovaPS lainnya.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
+ */
+
+
+/* ==========================================
+   1. PAGE LAYOUT & DESIGN TOKENS
+   ========================================== */
+
+.customer-order-detail {
+    --cod-primary: #6366f1;
+    --cod-primary-hover: #4f46e5;
+    --cod-primary-light: #eef2ff;
+
+    --cod-text: #0f172a;
+    --cod-text-secondary: #475569;
+    --cod-text-muted: #64748b;
+
+    --cod-border: #e2e8f0;
+    --cod-surface: #ffffff;
+    --cod-surface-muted: #f8fafc;
+
+    --cod-success: #15803d;
+    --cod-success-bg: #dcfce7;
+
+    --cod-warning: #a16207;
+    --cod-warning-bg: #fef3c7;
+
+    --cod-danger: #b91c1c;
+    --cod-danger-bg: #fee2e2;
+
+    --cod-info: #4338ca;
+    --cod-info-bg: #e0e7ff;
+
+    --cod-radius: 14px;
+    --cod-radius-small: 10px;
+
+    width: calc(100% - 2rem);
+    max-width: 760px;
+    margin-inline: auto;
+    padding-top: 24px;
+    padding-bottom: 64px;
+
+    color: var(--cod-text);
+    line-height: 1.5;
+}
+
+/* Container utama halaman detail pemesanan. */
+.customer-order-detail .cod-container {
+    min-width: 0;
+    padding: 24px;
+    background: var(--cod-surface);
+    border: 1px solid var(--cod-border);
+    border-radius: 18px;
+    box-shadow: 0 4px 20px rgb(15 23 42 / 4%);
+}
+
+/* Kelompok informasi utama order. */
+.customer-order-detail .cod-details {
+    display: grid;
+    gap: 16px;
+    margin-top: 24px;
+}
+
+
+/* ==========================================
+   2. INFORMATION CARDS
+   ========================================== */
+
+.customer-order-detail .cod-card {
+    min-width: 0;
+    padding: 20px;
+    background: var(--cod-surface);
+    border: 1px solid var(--cod-border);
+    border-radius: var(--cod-radius);
+}
+
+/* Header card dengan elemen kiri dan kanan. */
+.customer-order-detail .cod-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.customer-order-detail .cod-card-header > div {
+    min-width: 0;
+}
+
+/* Heading section dengan icon pendukung. */
+.customer-order-detail .cod-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.customer-order-detail .cod-card-header .cod-section-heading {
+    margin-bottom: 0;
+}
+
+.customer-order-detail .cod-section-heading svg {
+    flex-shrink: 0;
+    color: var(--cod-text-muted);
+}
+
+.customer-order-detail .cod-section-heading h2,
+.customer-order-detail .cod-section-title {
+    margin: 0;
+    color: var(--cod-text);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.customer-order-detail .cod-muted {
+    color: var(--cod-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   3. BOOKING OVERVIEW
+   ========================================== */
+
+.customer-order-detail .cod-eyebrow {
+    margin: 0 0 4px;
+    color: var(--cod-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.customer-order-detail .cod-booking-code {
+    margin: 0 0 4px;
+    color: var(--cod-text);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+}
+
+/* Highlight jadwal pengiriman perangkat. */
+.customer-order-detail .cod-schedule {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+    padding: 16px;
+    background: var(--cod-primary-light);
+    border: 1px solid #e0e7ff;
+    border-radius: var(--cod-radius-small);
+}
+
+.customer-order-detail .cod-schedule-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    width: 44px;
+    height: 44px;
+
+    color: var(--cod-primary-hover);
+    background: var(--cod-surface);
+    border-radius: 10px;
+}
+
+.customer-order-detail .cod-schedule-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.customer-order-detail .cod-schedule-label {
+    color: var(--cod-info);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.customer-order-detail .cod-schedule-date {
+    color: #312e81;
+    font-size: 16px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* Label jenis booking: Rent Now atau Pre-order. */
+.customer-order-detail .cod-booking-type {
+    flex-shrink: 0;
+    padding: 5px 10px;
+
+    color: var(--cod-info);
+    background: var(--cod-surface);
+    border: 1px solid #c7d2fe;
+    border-radius: 6px;
+
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+
+/* ==========================================
+   4. STATUS BADGES
+   ========================================== */
+
+/* Warna status ditentukan melalui atribut data-tone
+   yang dihasilkan oleh helper PHP. */
+.customer-order-detail .cod-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    align-self: flex-start;
+
+    max-width: 100%;
+    padding: 5px 10px;
+
+    color: var(--cod-text-secondary);
+    background: #f1f5f9;
+    border-radius: 999px;
+
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+}
+
+/* Indikator kecil untuk memperjelas status. */
+.customer-order-detail .cod-badge::before {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+
+    width: 6px;
+    height: 6px;
+
+    background: currentColor;
+    border-radius: 50%;
+}
+
+.customer-order-detail .cod-badge[data-tone="success"] {
+    color: var(--cod-success);
+    background: var(--cod-success-bg);
+}
+
+.customer-order-detail .cod-badge[data-tone="warning"] {
+    color: var(--cod-warning);
+    background: var(--cod-warning-bg);
+}
+
+.customer-order-detail .cod-badge[data-tone="danger"] {
+    color: var(--cod-danger);
+    background: var(--cod-danger-bg);
+}
+
+.customer-order-detail .cod-badge[data-tone="info"] {
+    color: var(--cod-info);
+    background: var(--cod-info-bg);
+}
+
+.customer-order-detail .cod-badge[data-tone="neutral"] {
+    color: var(--cod-text-secondary);
+    background: #f1f5f9;
+}
+
+
+/* ==========================================
+   5. DELIVERY INFORMATION
+   ========================================== */
+
+.customer-order-detail .cod-delivery-details {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+}
+
+/* Field menggunakan layout vertikal agar informasi
+   panjang tidak dipaksa berada dalam satu baris. */
+.customer-order-detail .cod-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.customer-order-detail .cod-field dt {
+    color: var(--cod-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.customer-order-detail .cod-field dd {
+    margin: 0;
+    color: var(--cod-text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* Alamat panjang tetap rata kiri dan dapat membungkus
+   ke baris berikutnya tanpa horizontal overflow. */
+.customer-order-detail .cod-address {
+    max-width: 100%;
+    text-align: left;
+}
+
+
+/* ==========================================
+   6. RENTAL ITEMS
+   ========================================== */
+
+.customer-order-detail .cod-rental-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.customer-order-detail .cod-rental-item {
+    min-width: 0;
+    padding: 16px;
+    background: var(--cod-surface-muted);
+    border: 1px solid var(--cod-border);
+    border-radius: var(--cod-radius-small);
+}
+
+.customer-order-detail .cod-rental-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.customer-order-detail .cod-device-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    width: 48px;
+    height: 48px;
+
+    color: var(--cod-primary-hover);
+    background: var(--cod-primary-light);
+    border-radius: 10px;
+}
+
+.customer-order-detail .cod-device-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.customer-order-detail .cod-device-info h3 {
+    margin: 0 0 3px;
+    color: var(--cod-text);
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.customer-order-detail .cod-device-info p {
+    margin: 0;
+}
+
+/* Harga dan status perangkat ditampilkan dalam
+   kelompok tersendiri pada sisi kanan. */
+.customer-order-detail .cod-device-price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    min-width: 0;
+}
+
+.customer-order-detail .cod-device-price strong {
+    color: var(--cod-text);
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.customer-order-detail .cod-device-price .cod-badge {
+    align-self: flex-end;
+}
+
+/* Periode rental menggunakan dua kolom. */
+.customer-order-detail .cod-rental-schedule {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+
+    margin: 16px 0 0;
+    padding-top: 14px;
+
+    border-top: 1px solid var(--cod-border);
+}
+
+.customer-order-detail .cod-rental-schedule .cod-field dd {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Informasi waktu pengembalian aktual. */
+.customer-order-detail .cod-return-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+
+    margin-top: 12px;
+    padding: 10px 12px;
+
+    color: var(--cod-success);
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+
+    font-size: 12px;
+}
+
+
+/* ==========================================
+   7. LATE FEE INFORMATION
+   ========================================== */
+
+/* Denda dipisahkan dari harga rental utama
+   untuk menghindari kebingungan nominal. */
+.customer-order-detail .cod-late-fee {
+    display: grid;
+    gap: 8px;
+
+    margin-top: 14px;
+    padding: 12px;
+
+    color: var(--cod-danger);
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+}
+
+.customer-order-detail .cod-late-fee .cod-summary-row {
+    color: var(--cod-danger);
+    font-size: 13px;
+}
+
+.customer-order-detail .cod-late-fee .cod-summary-row strong {
+    color: var(--cod-danger);
+}
+
+
+/* ==========================================
+   8. PAYMENT SUMMARY
+   ========================================== */
+
+.customer-order-detail .cod-payment-breakdown {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+}
+
+.customer-order-detail .cod-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    color: var(--cod-text-secondary);
+    font-size: 14px;
+}
+
+.customer-order-detail .cod-summary-row dt {
+    color: var(--cod-text-secondary);
+}
+
+.customer-order-detail .cod-summary-row dd {
+    margin: 0;
+    color: var(--cod-text);
+    font-weight: 600;
+    text-align: right;
+}
+
+/* Total biaya dibuat lebih menonjol daripada
+   komponen biaya lainnya. */
+.customer-order-detail .cod-payment-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin-top: 18px;
+    padding: 16px;
+
+    background: var(--cod-primary-light);
+    border-radius: var(--cod-radius-small);
+}
+
+.customer-order-detail .cod-total-label {
+    color: var(--cod-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.customer-order-detail .cod-payment-total .cod-muted {
+    margin: 4px 0 0;
+    font-size: 12px;
+}
+
+.customer-order-detail .cod-total-amount {
+    color: var(--cod-primary-hover);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+}
+
+
+/* ==========================================
+   9. REFUND INFORMATION
+   ========================================== */
+
+.customer-order-detail .cod-refund {
+    margin-top: 16px;
+    background: var(--cod-surface);
+}
+
+.customer-order-detail .cod-refund .cod-section-title {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--cod-border);
+}
+
+/* Mencegah catatan refund yang panjang
+   menyebabkan overflow pada card. */
+.customer-order-detail .cod-refund p,
+.customer-order-detail .cod-refund dd {
+    overflow-wrap: anywhere;
+}
+
+
+/* ==========================================
+   10. ALERTS & ORDER NOTES
+   ========================================== */
+
+/* Alert untuk alasan pembatalan atau penolakan. */
+.customer-order-detail .cod-alert {
+    display: grid;
+    gap: 4px;
+
+    margin-top: 16px;
+    padding: 12px 14px;
+
+    background: var(--cod-surface-muted);
+    border: 1px solid var(--cod-border);
+    border-radius: 8px;
+
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.customer-order-detail .cod-alert[data-tone="danger"] {
+    color: var(--cod-danger);
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.customer-order-detail .cod-alert strong {
+    font-weight: 700;
+}
+
+.customer-order-detail .cod-alert p {
+    margin: 0;
+}
+
+/* Informasi tambahan sesuai kondisi transaksi. */
+.customer-order-detail .cod-order-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    margin-top: 16px;
+    padding: 14px 16px;
+
+    color: var(--cod-text-secondary);
+    background: var(--cod-surface-muted);
+    border: 1px solid var(--cod-border);
+    border-radius: var(--cod-radius-small);
+
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.customer-order-detail .cod-order-note svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--cod-text-muted);
+}
+
+.customer-order-detail .cod-order-note p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+
+/* ==========================================
+   11. ACTION BUTTONS
+   ========================================== */
+
+.customer-order-detail .cod-actions {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.customer-order-detail .cod-actions .cod-section-title {
+    margin-bottom: 2px;
+}
+
+.customer-order-detail .cod-primary-actions {
+    display: grid;
+    gap: 10px;
+}
+
+/* Menghilangkan ruang kosong jika transaksi
+   tidak memiliki primary action. */
+.customer-order-detail .cod-primary-actions:empty {
+    display: none;
+}
+
+.customer-order-detail .cod-secondary-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+/* Base style untuk seluruh tombol navigasi. */
+.customer-order-detail .cod-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-width: 0;
+    min-height: 46px;
+    padding: 11px 16px;
+
+    border: 1px solid transparent;
+    border-radius: 9px;
+
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease;
+}
+
+.customer-order-detail .cod-button svg {
+    flex-shrink: 0;
+}
+
+/* Primary action: tindakan utama customer. */
+.customer-order-detail .cod-button-primary {
+    color: #ffffff;
+    background: var(--cod-primary);
+    border-color: var(--cod-primary);
+}
+
+.customer-order-detail .cod-button-primary:hover {
+    color: #ffffff;
+    background: var(--cod-primary-hover);
+    border-color: var(--cod-primary-hover);
+}
+
+/* Secondary action: navigasi pendukung. */
+.customer-order-detail .cod-button-secondary {
+    color: var(--cod-text-secondary);
+    background: var(--cod-surface);
+    border-color: #cbd5e1;
+}
+
+.customer-order-detail .cod-button-secondary:hover {
+    color: var(--cod-text);
+    background: var(--cod-surface-muted);
+    border-color: #94a3b8;
+}
+
+/* WhatsApp sebagai tindakan pendukung. */
+.customer-order-detail .cod-button-whatsapp {
+    color: var(--cod-success);
+    background: #ffffff;
+    border-color: #bbf7d0;
+}
+
+.customer-order-detail .cod-button-whatsapp:hover {
+    color: #166534;
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+
+/* WhatsApp sebagai primary action untuk bantuan refund. */
+.customer-order-detail .cod-button-support {
+    color: #ffffff;
+    background: var(--cod-success);
+    border-color: var(--cod-success);
+}
+
+.customer-order-detail .cod-button-support:hover {
+    color: #ffffff;
+    background: #166534;
+    border-color: #166534;
+}
+
+/* Focus indicator untuk navigasi keyboard. */
+.customer-order-detail .cod-button:focus-visible,
+.customer-order-detail .cod-home-link:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+/* Informasi ketika WhatsApp belum tersedia. */
+.customer-order-detail .cod-support-note {
+    margin: 0;
+    text-align: center;
+}
+
+/* Homepage merupakan navigasi dengan prioritas
+   paling rendah dibanding tindakan transaksi. */
+.customer-order-detail .cod-home-link {
+    display: block;
+    width: fit-content;
+    margin: 4px auto 0;
+    padding: 4px 8px;
+
+    color: var(--cod-text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+
+.customer-order-detail .cod-home-link:hover {
+    color: var(--cod-primary-hover);
+    text-decoration: underline;
+}
+
+
+/* ==========================================
+   12. RESPONSIVE LAYOUT
+   ========================================== */
+
+/* Tablet dan perangkat mobile. */
+@media (max-width: 640px) {
+
+    .customer-order-detail {
+        width: calc(100% - 24px);
+        padding-top: 16px;
+        padding-bottom: 40px;
+    }
+
+    .customer-order-detail .cod-container {
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    .customer-order-detail .cod-details {
+        gap: 12px;
+        margin-top: 20px;
+    }
+
+    .customer-order-detail .cod-card {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .customer-order-detail .cod-booking-code {
+        font-size: 22px;
+    }
+
+    .customer-order-detail .cod-schedule {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .customer-order-detail .cod-schedule-date {
+        font-size: 14px;
+    }
+
+    .customer-order-detail .cod-booking-type {
+        margin-left: auto;
+    }
+
+    .customer-order-detail .cod-rental-item {
+        padding: 12px;
+    }
+
+    .customer-order-detail .cod-total-amount {
+        font-size: 21px;
+    }
+}
+
+/* Smartphone dengan viewport lebih kecil. */
+@media (max-width: 420px) {
+
+    .customer-order-detail {
+        width: calc(100% - 16px);
+    }
+
+    .customer-order-detail .cod-container {
+        padding: 12px;
+    }
+
+    .customer-order-detail .cod-card {
+        padding: 12px;
+    }
+
+    .customer-order-detail .cod-card-header {
+        gap: 8px;
+    }
+
+    .customer-order-detail .cod-booking-code {
+        font-size: 20px;
+    }
+
+    .customer-order-detail .cod-schedule-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .customer-order-detail .cod-rental-header {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .customer-order-detail .cod-device-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .customer-order-detail .cod-device-price {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+
+        width: 100%;
+        padding-top: 10px;
+
+        border-top: 1px solid var(--cod-border);
+    }
+
+    .customer-order-detail .cod-device-price .cod-badge {
+        align-self: center;
+    }
+
+    .customer-order-detail .cod-rental-schedule {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .customer-order-detail .cod-payment-total {
+        flex-wrap: wrap;
+        padding: 12px;
+    }
+
+    .customer-order-detail .cod-total-amount {
+        font-size: 22px;
+    }
+
+    .customer-order-detail .cod-secondary-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .customer-order-detail .cod-button {
+        min-height: 44px;
+        padding-inline: 12px;
+        font-size: 13px;
+    }
+}
+
+
+/* ==========================================
+   13. ACCESSIBILITY
+   ========================================== */
+
+/* Menghormati preferensi pengguna yang memilih
+   untuk mengurangi animasi pada perangkatnya. */
+@media (prefers-reduced-motion: reduce) {
+
+    .customer-order-detail .cod-button {
+        transition: none;
+    }
+}
