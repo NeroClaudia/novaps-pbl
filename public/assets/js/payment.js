@@ -1,7 +1,68 @@
 
-/*
- * NovaPS - Payment Confirmation
- * PHP SSR + AJAX + Supabase Storage
+/**
+ * @file payment.js
+ * @description NovaPS - Payment Confirmation
+ *
+ * PHP SSR + AJAX + Supabase Storage.
+ *
+ * Mengelola proses konfirmasi pembayaran customer,
+ * pengiriman bukti pembayaran, countdown pembayaran,
+ * dan pembatalan pesanan.
+ *
+ * FEATURES:
+ * - Payment deadline countdown.
+ * - Payment button state management.
+ * - Payment proof validation.
+ * - Local image preview.
+ * - Payment proof upload.
+ * - Cancellation confirmation modal.
+ * - Cancellation reason validation.
+ * - Session expiration handling.
+ * - Payment conflict handling.
+ * - Automatic page synchronization.
+ *
+ * BACKEND ENDPOINTS:
+ * - POST /api/bookings/payment-proof.php
+ * - POST /api/bookings/cancel.php
+ *
+ * DOM REFERENCES:
+ * - #initial-payment-data
+ * - #countdown
+ * - #payment-status
+ * - #proof
+ * - #send-btn
+ * - #cancel-btn
+ * - #cancelModal
+ * - #reason
+ * - #confirm-cancel
+ *
+ * BROWSER APIs:
+ * - Fetch API.
+ * - FormData.
+ * - Performance API.
+ * - URL.createObjectURL().
+ * - URL.revokeObjectURL().
+ * - Page Visibility API.
+ *
+ * BUSINESS RULES:
+ * - Bukti pembayaran menggunakan JPG atau PNG.
+ * - Ukuran file maksimal 2 MB.
+ * - Pembayaran harus berada dalam batas waktu.
+ * - Alasan pembatalan terdiri dari 5–200 karakter.
+ *
+ * SECURITY:
+ * Validasi frontend digunakan untuk memberikan
+ * feedback kepada customer sebelum request dikirim.
+ *
+ * Backend tetap bertanggung jawab atas autentikasi,
+ * validasi status pembayaran, batas waktu,
+ * validasi file, dan penyimpanan bukti pembayaran.
+ *
+ * Upload ke Supabase Storage ditangani oleh backend,
+ * bukan secara langsung oleh modul JavaScript ini.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
  */
 
 (() => {
@@ -10,6 +71,16 @@
     const initialElement = $("initial-payment-data");
 
     if (!initialElement) return;
+
+    /**
+     * Informasi booking yang disediakan oleh PHP SSR.
+     *
+     * Data digunakan untuk menampilkan informasi
+     * pembayaran, menghitung sisa waktu, dan
+     * menentukan ketersediaan tindakan customer.
+     *
+     * Data frontend bukan sumber otorisasi transaksi.
+     */
 
     const booking = JSON.parse(initialElement.textContent);
 
@@ -28,19 +99,60 @@
     const reasonField = reason.closest("[data-field]");
     const confirmCancel = $("confirm-cancel");
 
-    const detailUrl =
-        "/pages/order-detail.php?order=" +
-        encodeURIComponent(booking.booking_code);
+    const detailUrl = "/pages/order-detail.php?order=" + encodeURIComponent(booking.booking_code);
+
+    /**
+     * Payment countdown configuration.
+     *
+     * hasDeadline:
+     * Menentukan apakah pembayaran memiliki deadline.
+     *
+     * initialSeconds:
+     * Sisa waktu pembayaran yang diberikan backend.
+     *
+     * startedAt:
+     * Referensi performance clock ketika halaman
+     * diinisialisasi.
+     *
+     * Performance clock digunakan agar countdown
+     * tidak bergantung pada perubahan jam perangkat.
+     */
 
     const hasDeadline = booking.payment.seconds_left !== null;
     const initialSeconds = Number(booking.payment.seconds_left);
     const startedAt = performance.now();
+
+    /**
+     * Payment interaction state.
+     *
+     * timer        : Identifier interval countdown.
+     * previewUrl   : Object URL preview gambar.
+     * selectedFile : Bukti pembayaran yang valid.
+     * busy         : Menandai request yang berlangsung.
+     * finished     : Menandai proses yang telah selesai.
+     *
+     * Busy state mencegah tindakan pembayaran dan
+     * pembatalan dilakukan secara bersamaan.
+     */
 
     let timer = null;
     let previewUrl = null;
     let selectedFile = null;
     let busy = false;
     let finished = false;
+
+    /**
+     * Menghitung sisa waktu pembayaran.
+     *
+     * Waktu yang telah berlalu dihitung berdasarkan
+     * selisih performance.now() dan startedAt.
+     *
+     * Nilai minimum countdown adalah nol.
+     * Infinity digunakan apabila pembayaran
+     * tidak memiliki deadline.
+     *
+     * @returns {number} Sisa waktu dalam detik.
+     */
 
     function secondsLeft() {
         if (!hasDeadline) return Infinity;
@@ -52,11 +164,35 @@
         return Math.max(0, initialSeconds - elapsed);
     }
 
+    /**
+     * Mengakhiri proses pada halaman pembayaran
+     * dan mengarahkan customer ke order detail.
+     *
+     * Countdown dihentikan sebelum redirect.
+     * location.replace() mengganti history entry
+     * halaman pembayaran yang sedang aktif.
+     *
+     * @returns {void}
+     */
+
     function goToDetail() {
         finished = true;
         clearInterval(timer);
         location.replace(detailUrl);
     }
+
+    /**
+     * Menyesuaikan ketersediaan tindakan customer.
+     *
+     * Input bukti pembayaran dan tombol pengiriman
+     * dikontrol berdasarkan busy state, deadline,
+     * status pembayaran, dan file yang dipilih.
+     *
+     * Tombol pembatalan dinonaktifkan ketika request
+     * berlangsung atau deadline telah habis.
+     *
+     * @returns {void}
+     */
 
     function updateButtons() {
         const expired = secondsLeft() <= 0;
@@ -73,6 +209,29 @@
     }
 
     /* ---------- Countdown ---------- */
+
+    /**
+     * Memperbarui tampilan countdown pembayaran.
+     *
+     * Countdown ditampilkan dalam format MM:SS.
+     *
+     * Ketika sisa waktu mencapai 60 detik atau kurang,
+     * warna countdown berubah menjadi merah.
+     *
+     * Animasi pulse digunakan selama countdown
+     * mendekati deadline dan belum mencapai nol.
+     *
+     * Ketika deadline habis:
+     * 1. Perbarui ketersediaan tombol.
+     * 2. Tunggu request aktif apabila busy.
+     * 3. Muat kembali halaman pembayaran.
+     * 4. Hentikan interval countdown.
+     *
+     * Backend menentukan status pembayaran aktual
+     * ketika halaman dimuat kembali.
+     *
+     * @returns {void}
+     */
 
     function tick() {
         if (finished || !hasDeadline) return;
@@ -113,6 +272,18 @@
     }
 
     /* ---------- Error messages ---------- */
+    /**
+     * Menampilkan atau membersihkan error pada field.
+     *
+     * Atribut data-invalid digunakan untuk
+     * mengatur visual validation state.
+     *
+     * Pesan ditampilkan melalui elemen data-error.
+     *
+     * @param {HTMLElement} field Container field.
+     * @param {string} message Pesan validasi.
+     * @returns {void}
+     */
 
     function setError(field, message) {
         field.toggleAttribute(
@@ -125,6 +296,32 @@
     }
 
     /* ---------- API requests ---------- */
+
+    /**
+     * Mengirim request POST ke booking API.
+     *
+     * Mendukung dua jenis payload:
+     * - FormData untuk upload bukti pembayaran.
+     * - JSON untuk pembatalan pesanan.
+     *
+     * Content-Type multipart tidak ditetapkan
+     * secara manual agar browser dapat membentuk
+     * multipart boundary secara otomatis.
+     *
+     * HTTP 401 mengarahkan customer ke login page.
+     *
+     * Error response menyertakan HTTP status dan
+     * application error code untuk kebutuhan
+     * penanganan error oleh caller.
+     *
+     * @param {string} path Nama endpoint booking.
+     * @param {FormData|Object} body Payload request.
+     * @param {boolean} [isJson=false]
+     *        Menentukan penggunaan JSON payload.
+     *
+     * @returns {Promise<*>} Data dari response API.
+     * @throws {Error} Jika request gagal.
+     */
 
     async function post(path, body, isJson = false) {
         const options = {
@@ -168,6 +365,18 @@
     }
 
     /* ---------- Image preview ---------- */
+    /**
+     * Membersihkan preview bukti pembayaran.
+     *
+     * Object URL sebelumnya dilepaskan untuk
+     * menghindari penggunaan resource yang tidak
+     * diperlukan setelah gambar diganti.
+     *
+     * Preview disembunyikan dan selectedFile
+     * dikembalikan menjadi null.
+     *
+     * @returns {void}
+     */
 
     function clearPreview() {
         if (previewUrl) {
@@ -182,6 +391,28 @@
 
         selectedFile = null;
     }
+
+    /**
+     * Menangani pemilihan bukti pembayaran.
+     *
+     * VALIDATION:
+     * - File harus tersedia.
+     * - MIME type harus image/jpeg atau image/png.
+     * - Ukuran file harus lebih dari nol.
+     * - Ukuran file maksimal 2 MB.
+     *
+     * Object URL digunakan untuk menampilkan
+     * preview lokal tanpa mengunggah file.
+     *
+     * File baru ditetapkan sebagai selectedFile
+     * setelah gambar berhasil dimuat.
+     *
+     * Jika gambar gagal dimuat, preview dan
+     * pilihan file dibersihkan.
+     *
+     * Validasi file tetap dilakukan kembali
+     * oleh backend ketika upload berlangsung.
+     */
 
     proof.addEventListener("change", () => {
         clearPreview();
@@ -238,6 +469,29 @@
 
     /* ---------- Payment upload ---------- */
 
+    /**
+     * Mengirim bukti pembayaran customer.
+     *
+     * PAYMENT SUBMISSION FLOW:
+     * 1. Periksa busy state.
+     * 2. Periksa selectedFile.
+     * 3. Periksa status dan deadline pembayaran.
+     * 4. Nonaktifkan tindakan selama request.
+     * 5. Bentuk multipart FormData.
+     * 6. Kirim booking_code dan payment_proof.
+     * 7. Hentikan countdown jika upload berhasil.
+     * 8. Redirect customer ke receipt page.
+     *
+     * HTTP 409 menyebabkan halaman dimuat ulang
+     * untuk memperoleh status pembayaran terbaru.
+     *
+     * Jika request gagal, pesan error ditampilkan
+     * pada field bukti pembayaran.
+     *
+     * Pengiriman bukti pembayaran tidak berarti
+     * pembayaran telah diverifikasi oleh admin.
+     */
+
     sendBtn.addEventListener("click", async () => {
         if (
             busy ||
@@ -285,6 +539,20 @@
     /* ---------- Cancel order modal ---------- */
 
     let lastFocus = null;
+
+    /**
+     * Mengatur visibilitas modal pembatalan.
+     *
+     * Data attribute dan aria-hidden disinkronkan
+     * dengan kondisi modal.
+     *
+     * Scroll halaman dikunci ketika modal terbuka.
+     * Fokus dipindahkan ke input alasan pembatalan
+     * dan dikembalikan ketika modal ditutup.
+     *
+     * @param {boolean} open Status visibilitas modal.
+     * @returns {void}
+     */
 
     function setModal(open) {
         modal.toggleAttribute("data-open", open);
@@ -336,6 +604,25 @@
         }
     });
 
+    /**
+     * Mengirim permintaan pembatalan booking.
+     *
+     * CANCELLATION FLOW:
+     * 1. Periksa busy state dan deadline pembayaran.
+     * 2. Ambil alasan pembatalan.
+     * 3. Validasi panjang alasan 5–200 karakter.
+     * 4. Aktifkan busy state.
+     * 5. Kirim booking_code dan reason ke backend.
+     * 6. Tutup modal jika pembatalan berhasil.
+     * 7. Redirect ke halaman order detail.
+     *
+     * HTTP 409 menyebabkan halaman dimuat ulang
+     * untuk menyinkronkan status booking terbaru.
+     *
+     * Backend menentukan apakah booking masih
+     * memenuhi syarat untuk dibatalkan.
+     */
+
     confirmCancel.addEventListener("click", async () => {
         if (busy || secondsLeft() <= 0) return;
 
@@ -386,7 +673,19 @@
     });
 
     /* ---------- Initialization ---------- */
-
+    /**
+     * Inisialisasi payment interaction state.
+     *
+     * Countdown dijalankan setiap satu detik
+     * apabila pembayaran memiliki deadline.
+     *
+     * Visibility change digunakan untuk memperbarui
+     * countdown ketika customer kembali ke tab.
+     *
+     * Halaman dimuat ulang apabila dipulihkan dari
+     * back-forward cache agar status pembayaran
+     * tidak menggunakan data yang sudah kedaluwarsa.
+     */
     updateButtons();
 
     if (hasDeadline) {
