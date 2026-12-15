@@ -37,6 +37,7 @@ $authPage = 'signup';
     <script src="/assets/js/shared/image.js" defer></script>
     <script src="<?= asset('/assets/js/signup.js') ?>" defer></script>
     <script src="/assets/js/shared/password-toggle.js" defer></script>
+    <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
   </head>
   <body class="min-h-screen bg-slate-50 text-slate-800">
 

@@ -43,6 +43,7 @@ $authPage = 'login';
     <script src="/assets/js/shared/validation.js" defer></script>
     <script src="<?= asset('/assets/js/login.js') ?>" defer></script>
     <script src="/assets/js/shared/password-toggle.js" defer></script>
+    <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
   </head>
   <body class="min-h-screen bg-slate-50 text-slate-800">
 
