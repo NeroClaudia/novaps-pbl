@@ -1,7 +1,69 @@
-
-/*
- * NovaPS - Time Remaining
- * PHP SSR + live countdown
+/**
+ * @file time-remaining.js
+ * @description NovaPS - Rental Time Remaining
+ *
+ * PHP SSR + live countdown.
+ *
+ * Mengelola monitoring durasi rental customer,
+ * countdown pengembalian, rental progress,
+ * overdue indicator, dan estimasi denda.
+ *
+ * FEATURES:
+ * - Server-based time reference.
+ * - Performance clock synchronization.
+ * - Live rental countdown.
+ * - Dynamic rental status classification.
+ * - Rental progress bar.
+ * - Rental deadline filtering.
+ * - Live overdue duration.
+ * - Late fee estimation.
+ * - Accessible tab navigation.
+ * - Automatic status synchronization.
+ *
+ * SUPPORTED TABS:
+ * - all
+ * - 4-hours
+ * - 1-hour
+ * - overdue
+ * - returned
+ *
+ * DOM DATA ATTRIBUTES:
+ * - data-server-timestamp
+ * - data-rental-card
+ * - data-rental-clock
+ * - data-rental-progress
+ * - data-progress-fill
+ * - data-progress-percent
+ * - data-progress-track
+ * - data-progress-message
+ * - data-late-fee
+ * - data-late-fee-amount
+ * - data-end
+ * - data-duration
+ * - data-status
+ *
+ * BUSINESS RULES:
+ * - Rental ending soon: maksimal empat jam tersisa.
+ * - Rental urgent: maksimal satu jam tersisa.
+ * - Overdue: deadline telah tercapai atau status
+ *   rental dari backend adalah Overdue.
+ * - Late fee: Rp10.000 per jam keterlambatan penuh.
+ * - Denda rental Returned tidak diperbarui.
+ *
+ * TIME REFERENCE:
+ * Timestamp awal disediakan oleh backend.
+ * Performance API digunakan untuk menghitung
+ * waktu yang telah berlalu sejak halaman dimuat.
+ *
+ * Catatan:
+ * Countdown, progress, dan estimasi denda pada
+ * frontend digunakan untuk kebutuhan monitoring.
+ *
+ * Perubahan status rental dan perhitungan denda
+ * aktual tetap menjadi tanggung jawab backend.
+ *
+ * @author NovaPS Team
+ * @version 1.0.0
  */
 
 (() => {
@@ -21,6 +83,16 @@
     const buttons = Array.from(
         tabs.querySelectorAll('[role="tab"]')
     );
+    
+    /**
+     * Referensi waktu server dalam Unix timestamp.
+     *
+     * Timestamp disediakan melalui data attribute
+     * pada body halaman yang dirender oleh PHP.
+     *
+     * Nilai ini menjadi dasar perhitungan waktu
+     * rental selama halaman digunakan.
+     */
 
     const serverTimestamp = Number(
         document.body.dataset.serverTimestamp
@@ -40,16 +112,70 @@
         returned: "No returned rentals yet."
     };
 
+    /**
+     * Memperkirakan waktu server saat ini.
+     *
+     * Waktu dihitung dari server timestamp awal
+     * ditambah waktu yang telah berlalu berdasarkan
+     * performance.now().
+     *
+     * Mekanisme ini mengurangi ketergantungan
+     * countdown terhadap jam lokal perangkat.
+     *
+     * Fungsi tidak melakukan request sinkronisasi
+     * waktu baru ke backend pada setiap pemanggilan.
+     *
+     * @returns {number} Estimasi Unix timestamp
+     * dalam satuan detik.
+     */
+
     function nowSeconds() {
         return serverTimestamp +
             (performance.now() - loadedAt) / 1000;
     }
+
+    /**
+     * Menghitung sisa waktu rental.
+     *
+     * End timestamp dikurangi estimasi waktu server
+     * saat ini, kemudian dibulatkan ke atas.
+     *
+     * Nilai negatif menunjukkan bahwa deadline
+     * pengembalian telah terlewati.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {number} Sisa waktu dalam detik.
+     */
 
     function getRemaining(card) {
         return Math.ceil(
             Number(card.dataset.end) - nowSeconds()
         );
     }
+
+    /**
+     * Menentukan kategori monitoring rental.
+     *
+     * CLASSIFICATION PRIORITY:
+     * 1. returned : Rental telah dikembalikan.
+     * 2. overdue  : Status Overdue atau waktu habis.
+     * 3. 1-hour   : Sisa waktu maksimal 3600 detik.
+     * 4. 4-hours  : Sisa waktu maksimal 14400 detik.
+     * 5. active   : Sisa waktu lebih dari empat jam.
+     *
+     * Returned memiliki prioritas tertinggi agar
+     * rental yang telah dikembalikan tidak dianggap
+     * overdue berdasarkan deadline lama.
+     *
+     * Kategori ini digunakan untuk kebutuhan
+     * filtering dan visual monitoring frontend.
+     *
+     * Fungsi tidak mengubah rental_status
+     * pada database.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {string} Kategori monitoring rental.
+     */
 
     function getStatus(card) {
         const status = card.dataset.status;
@@ -75,6 +201,20 @@
         return "active";
     }
 
+    /**
+     * Mengubah durasi detik menjadi format HH:MM:SS.
+     *
+     * Nilai negatif dibatasi menjadi nol.
+     * Setiap komponen waktu memiliki minimal
+     * dua digit menggunakan padStart().
+     *
+     * Jumlah jam dapat melebihi 24 karena rental
+     * dapat berlangsung selama beberapa hari.
+     *
+     * @param {number} seconds Durasi dalam detik.
+     * @returns {string} Durasi dalam format HH:MM:SS.
+     */
+
     function formatTime(seconds) {
         const total = Math.max(0, seconds);
 
@@ -90,6 +230,25 @@
             String(value).padStart(2, "0")
         ).join(":");
     }
+
+    /**
+     * Memperbarui countdown pada rental card.
+     *
+     * Rental overdue menampilkan durasi
+     * keterlambatan dengan tanda negatif.
+     *
+     * CLOCK COLORS:
+     * - Hijau  : Sisa waktu lebih dari empat jam.
+     * - Amber  : Sisa waktu maksimal empat jam.
+     * - Oranye : Sisa waktu maksimal satu jam.
+     * - Merah  : Rental overdue.
+     *
+     * Jika elemen countdown tidak tersedia,
+     * proses pembaruan dilewati.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {void}
+     */
 
     function updateClock(card) {
         const clock = card.querySelector(
@@ -118,6 +277,35 @@
             clock.style.backgroundColor = "#16a34a";
         }
     }
+
+    /**
+     * Memperbarui progress bar rental.
+     *
+     * Progress menunjukkan persentase waktu
+     * rental yang masih tersisa, bukan persentase
+     * waktu rental yang telah digunakan.
+     *
+     * FORMULA:
+     * percentage = (remaining / duration) * 100
+     *
+     * Persentase dibatasi pada rentang 0–100.
+     * Rental overdue memiliki persentase nol.
+     *
+     * Lebar progress fill menggunakan persentase
+     * aktual, sedangkan label dibulatkan ke atas.
+     *
+     * Warna dan deskripsi progress disesuaikan
+     * dengan kategori monitoring rental.
+     *
+     * Atribut aria-valuenow diperbarui agar
+     * progress dapat dibaca oleh assistive technology.
+     *
+     * Pembaruan dilewati apabila elemen progress
+     * tidak lengkap atau durasi tidak valid.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {void}
+     */
 
     function updateProgress(card) {
     const progress = card.querySelector(
@@ -201,6 +389,20 @@
     );
 }
 
+    /**
+     * Memeriksa kesesuaian rental dengan tab aktif.
+     *
+     * Tab 4-hours juga mencakup rental dengan
+     * kategori 1-hour karena keduanya memiliki
+     * sisa waktu maksimal empat jam.
+     *
+     * Tab overdue dan returned menampilkan
+     * kategori rental masing-masing.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {boolean} True jika sesuai filter.
+     */
+
     function matchesTab(card) {
         const state = getStatus(card);
 
@@ -225,6 +427,21 @@
                 return false;
         }
     }
+
+    /**
+     * Memperbarui visibilitas rental card.
+     *
+     * Filtering dilakukan berdasarkan kategori
+     * monitoring rental yang dihitung secara dinamis.
+     *
+     * Empty state ditampilkan apabila tidak ada
+     * rental yang sesuai dengan tab aktif.
+     *
+     * Pesan empty state dari PHP SSR dipertahankan
+     * ketika tab all sedang aktif.
+     *
+     * @returns {void}
+     */
 
     function render() {
         let visible = 0;
@@ -253,6 +470,20 @@
             emptyCta.hidden = true;
         }
     }
+
+    /**
+     * Mengaktifkan tab monitoring rental.
+     *
+     * Status tab, aria-selected, dan tabIndex
+     * disinkronkan sebelum daftar rental
+     * dirender ulang.
+     *
+     * @param {HTMLElement} button Tab yang dipilih.
+     * @param {boolean} [focus=false]
+     *        Memindahkan fokus ke tab terpilih.
+     *
+     * @returns {void}
+     */
 
     function selectTab(button, focus = false) {
         currentTab = button.dataset.tab;
@@ -301,6 +532,36 @@
         });
     });
 
+    /**
+     * Memperbarui estimasi denda keterlambatan.
+     *
+     * Rental yang telah Returned tidak diproses
+     * karena nilai dendanya tidak lagi bertambah.
+     *
+     * Durasi keterlambatan dihitung dari estimasi
+     * waktu server dikurangi end timestamp.
+     *
+     * FORMULA:
+     * overdueSeconds = max(0, now - endTimestamp)
+     * lateHours = floor(overdueSeconds / 3600)
+     * lateFee = lateHours * 10000
+     *
+     * Denda dikenakan sebesar Rp10.000 untuk
+     * setiap satu jam keterlambatan penuh.
+     *
+     * Container denda disembunyikan apabila
+     * nilai estimasi denda masih nol.
+     *
+     * Nilai denda ditampilkan dalam format IDR.
+     *
+     * Catatan:
+     * Perhitungan ini merupakan estimasi frontend.
+     * Backend tetap menghitung nilai denda aktual.
+     *
+     * @param {HTMLElement} card Rental card.
+     * @returns {void}
+     */
+
     function updateLateFee(card) {
         //Denda rental yang sudah dikembalikan tidak berubah
         if (card.dataset.status === "Returned") {
@@ -332,6 +593,30 @@
         }).format(lateFee);
     }
 
+    /**
+     * Menjalankan siklus monitoring seluruh rental.
+     *
+     * MONITORING FLOW:
+     * 1. Membaca status awal setiap rental card.
+     * 2. Memperbarui countdown.
+     * 3. Memperbarui progress bar.
+     * 4. Memperbarui estimasi denda.
+     * 5. Mendeteksi rental yang baru menjadi overdue.
+     * 6. Memperbarui filtering dan empty state.
+     *
+     * Jika rental berstatus Rented telah mencapai
+     * deadline, halaman dimuat ulang agar backend
+     * dapat menyinkronkan status rental.
+     *
+     * Reloading state mencegah reload berulang
+     * sebelum navigasi selesai.
+     *
+     * Frontend tidak melakukan UPDATE status rental
+     * secara langsung melalui fungsi ini.
+     *
+     * @returns {void}
+     */
+
     function tick() {
         let newlyOverdue = false;
 
@@ -358,6 +643,19 @@
             window.location.reload();
         }
     }
+    
+    /**
+     * Inisialisasi rental monitoring.
+     *
+     * Monitoring dijalankan segera ketika halaman
+     * siap dan diulang setiap satu detik.
+     *
+     * Halaman dimuat ulang ketika dipulihkan dari
+     * back-forward cache atau kembali terlihat.
+     *
+     * Reload membantu memperoleh server timestamp,
+     * status rental, dan informasi terbaru dari PHP.
+     */
 
     tick();
 
