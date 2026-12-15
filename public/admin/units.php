@@ -253,8 +253,8 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
                       id="units-search"
                       type="search"
                       class="units-field units-search"
-                      placeholder="Search device or inventory code..."
-                      aria-label="Search devices"
+                      placeholder="Search device or customer..."
+                      aria-label="Search device, customer, or booking code"
                   />
 
                   <select
@@ -311,11 +311,13 @@ $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
 
                       <thead>
                           <tr>
-                              <th>Device</th>
-                              <th>Category</th>
-                              <th>Price/day</th>
-                              <th>Status</th>
-                              <th>Action</th>
+                            <th>Device</th>
+                            <th>Category</th>
+                            <th>Price/day</th>
+                            <th>Status</th>
+                            <th>Current Renter</th>
+                            <th>Return Schedule</th>
+                            <th>Action</th>
                           </tr>
                       </thead>
 

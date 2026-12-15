@@ -46,6 +46,34 @@
         maximumFractionDigits: 2
     }).format(Number(n));
 
+    /**
+     * Memformat waktu rental dalam zona waktu WIB.
+     *
+     * Digunakan untuk menampilkan jadwal pengembalian
+     * dan waktu mulai reservasi berikutnya.
+     *
+     * @param {string|null} value Timestamp dari API.
+     * @returns {string} Waktu terformat atau tanda strip.
+     */
+    function formatRentalDateTime(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return "—";
+        }
+
+        return new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Jakarta",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        }).format(date) + " WIB";
+    }
 
     /* =====================================
        API Request
@@ -199,7 +227,23 @@
        Device Status
        ===================================== */
 
+    /**
+     * Menentukan status perangkat untuk inventory table.
+     *
+     * BUSINESS LOGIC:
+     * - Maintenance tetap menjadi prioritas status perangkat.
+     * - Informasi current_rental memperjelas status rental.
+     * - Reservasi mendatang tidak mengubah status Available now.
+     * - Key status lama dipertahankan untuk kompatibilitas
+     *   dengan filter dan statistik perangkat.
+     *
+     * @param {Object} device Data perangkat dari Admin Device API.
+     * @returns {Object} Key, label, dan state status perangkat.
+     */
     function getDisplayStatus(device) {
+        const rental = device.current_rental;
+
+        // Status maintenance memiliki prioritas tertinggi.
         if (device.status === "Maintenance") {
             return {
                 key: "Maintenance",
@@ -208,6 +252,43 @@
             };
         }
 
+        // Rental yang melewati jadwal pengembalian.
+        if (rental?.rental_status === "Overdue") {
+            return {
+                key: "Rented",
+                label: "Overdue",
+                state: "rented"
+            };
+        }
+
+        // Perangkat sedang digunakan customer.
+        if (rental?.rental_status === "Rented") {
+            return {
+                key: "Rented",
+                label: "Rented",
+                state: "rented"
+            };
+        }
+
+        // Perangkat sedang dalam proses pengiriman.
+        if (rental?.fulfillment_status === "Shipped") {
+            return {
+                key: "Rented",
+                label: "Shipped",
+                state: "rented"
+            };
+        }
+
+        // Booking yang sudah memasuki jadwal penyewaan.
+        if (rental?.rental_status === "Booked") {
+            return {
+                key: "Rented",
+                label: "Booked",
+                state: "rented"
+            };
+        }
+
+        // Fallback untuk kompatibilitas response API lama.
         if (device.is_rented) {
             return {
                 key: "Rented",
@@ -250,6 +331,21 @@
        Filtering
        ===================================== */
 
+    /**
+     * Memfilter dan mengurutkan daftar perangkat.
+     *
+     * Mendukung pencarian berdasarkan:
+     * - Nama perangkat dan serial number.
+     * - Kategori PS3 atau PS4.
+     * - Username dan nama lengkap penyewa saat ini.
+     * - Username dan nama lengkap reservasi berikutnya.
+     * - Booking code.
+     *
+     * Filter kategori, status, dan pengurutan perangkat
+     * yang sudah ada tetap dipertahankan.
+     *
+     * @returns {Array} Daftar perangkat yang sesuai filter.
+     */
     function getFilteredDevices() {
         const keyword = searchInput.value
             .trim()
@@ -266,14 +362,30 @@
                 getDisplayStatus(device).key ===
                     statusFilter.value;
 
-            const searchText =
-                `${device.device_name} ` +
-                `${device.serial_number} ` +
-                `${device.category}`;
+            // Informasi penyewa dan reservasi dari Admin Device API.
+            const currentRental = device.current_rental;
+            const nextReservation = device.next_reservation;
 
-            const searchMatches = searchText
-                .toLowerCase()
-                .includes(keyword);
+            // Gabungkan seluruh atribut yang dapat dicari.
+            const searchText = [
+                device.device_name,
+                device.serial_number,
+                device.category,
+
+                currentRental?.username,
+                currentRental?.full_name,
+                currentRental?.booking_code,
+
+                nextReservation?.username,
+                nextReservation?.full_name,
+                nextReservation?.booking_code
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+
+            const searchMatches =
+                searchText.includes(keyword);
 
             return (
                 categoryMatches &&
@@ -292,7 +404,6 @@
         );
     }
 
-
     /* =====================================
        Inventory Table
        ===================================== */
@@ -307,6 +418,168 @@
         return cell;
     }
 
+        /**
+     * Membuat elemen teks informasi rental.
+     *
+     * Menggunakan textContent agar informasi customer
+     * tidak diinterpretasikan sebagai HTML.
+     *
+     * @param {string} content Isi teks.
+     * @param {string} className Class CSS elemen.
+     * @param {string} tag Nama elemen HTML.
+     * @returns {HTMLElement} Elemen informasi rental.
+     */
+    function createRentalText(
+        content,
+        className = "units-device-code",
+        tag = "span"
+    ) {
+        const element = document.createElement(tag);
+
+        element.className = className;
+        element.textContent = String(content ?? "—");
+
+        return element;
+    }
+
+    /**
+     * Membuat kolom informasi penyewa perangkat.
+     *
+     * Menampilkan:
+     * - Username atau nama lengkap customer.
+     * - Booking code rental saat ini.
+     * - Reservasi mendatang terdekat.
+     *
+     * Current rental dapat berupa booking, pengiriman,
+     * rental aktif, atau rental overdue.
+     *
+     * @param {HTMLTableRowElement} row Baris tabel perangkat.
+     * @param {Object} device Data perangkat.
+     * @returns {HTMLTableCellElement} Kolom penyewa.
+     */
+    function createRenterCell(row, device) {
+        const cell = textCell(row);
+
+        const currentRental = device.current_rental;
+        const nextReservation = device.next_reservation;
+
+        // Informasi penyewa atau booking saat ini.
+        if (currentRental) {
+            const customerName =
+                currentRental.display_name ||
+                currentRental.username ||
+                currentRental.full_name ||
+                "Unknown customer";
+
+            const name = createRentalText(
+                customerName,
+                "units-device-name",
+                "strong"
+            );
+
+            const bookingCode = createRentalText(
+                currentRental.booking_code || "—"
+            );
+
+            cell.append(name, bookingCode);
+
+        } else {
+            cell.appendChild(
+                createRentalText("No current renter")
+            );
+        }
+
+        // Informasi reservasi mendatang terdekat.
+        if (nextReservation) {
+            const nextName =
+                nextReservation.display_name ||
+                nextReservation.username ||
+                nextReservation.full_name ||
+                "Unknown customer";
+
+            const nextLabel = createRentalText(
+                "Next reservation"
+            );
+
+            const customer = createRentalText(
+                nextName,
+                "units-device-name",
+                "strong"
+            );
+
+            const bookingCode = createRentalText(
+                nextReservation.booking_code || "—"
+            );
+
+            const schedule = createRentalText(
+                formatRentalDateTime(
+                    nextReservation.start_time
+                )
+            );
+
+            cell.append(
+                nextLabel,
+                customer,
+                bookingCode,
+                schedule
+            );
+        }
+
+        return cell;
+    }
+
+    /**
+     * Membuat kolom jadwal pengembalian perangkat.
+     *
+     * Menggunakan end_time dari current_rental agar jadwal
+     * sesuai dengan customer yang ditampilkan.
+     *
+     * @param {HTMLTableRowElement} row Baris tabel perangkat.
+     * @param {Object} device Data perangkat.
+     * @returns {HTMLTableCellElement} Kolom pengembalian.
+     */
+    function createReturnScheduleCell(row, device) {
+        const cell = textCell(row);
+        const rental = device.current_rental;
+
+        if (!rental) {
+            cell.textContent = "—";
+            return cell;
+        }
+
+        const schedule = createRentalText(
+            formatRentalDateTime(rental.end_time),
+            "units-device-name",
+            "strong"
+        );
+
+        cell.appendChild(schedule);
+
+        // Berikan keterangan tambahan untuk rental overdue.
+        if (rental.rental_status === "Overdue") {
+            cell.appendChild(
+                createRentalText("Return overdue")
+            );
+        }
+
+        return cell;
+    }
+
+    /**
+     * Membuat satu baris perangkat pada inventory table.
+     *
+     * TABLE COLUMNS:
+     * 1. Device name dan serial number.
+     * 2. Category.
+     * 3. Price/day.
+     * 4. Device status.
+     * 5. Current renter dan next reservation.
+     * 6. Return schedule.
+     * 7. Edit action.
+     *
+     * @param {Object} device Data perangkat dari API.
+     * @returns {HTMLTableRowElement} Baris tabel perangkat.
+     */
     function createDeviceRow(device) {
         const row = document.createElement("tr");
 
@@ -347,6 +620,12 @@
         status.textContent = displayStatus.label;
 
         statusCell.appendChild(status);
+
+        // Current renter and next reservation.
+        createRenterCell(row, device);
+
+        // Rental return schedule.
+        createReturnScheduleCell(row, device);
 
         // Edit status action.
         const action = textCell(row);
@@ -407,8 +686,9 @@
                     ? "Loading devices..."
                     : "No matching devices found."
             );
-
-            cell.colSpan = 5;
+            
+            // Sesuaikan dengan jumlah kolom inventory table.
+            cell.colSpan = 7;
             cell.className = "units-empty";
 
             tableBody.appendChild(row);
