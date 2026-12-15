@@ -2,298 +2,205 @@
  * @file navbar.js
  * @description NovaPS - Shared Navbar
  *
- * Menangani dropdown My Account dan logout.
+ * Menangani dropdown My Account, mobile menu, dan logout.
  * Autentikasi menggunakan PHP Session.
- *
- * Modul bersama untuk mengelola interaksi menu akun
- * pada navbar halaman customer NovaPS.
- *
- * Status autentikasi diperoleh dari shared/session.js,
- * sedangkan proses logout dilakukan melalui backend PHP.
- *
- * FEATURES:
- * - Toggle dropdown My Account.
- * - Pemeriksaan authentication state.
- * - Penutupan dropdown melalui klik di luar menu.
- * - Penutupan dropdown melalui tombol Escape.
- * - Sinkronisasi menu dengan authentication event.
- * - Accessibility melalui atribut aria-expanded.
- * - Logout melalui backend PHP.
- * - Pencegahan proses logout secara bersamaan.
- * - Loading state pada tombol logout.
- * - Redirect setelah logout berhasil.
- * - Penanganan error menggunakan shared popup.
- *
- * DEPENDENCIES:
- * - js/shared/session.js
- *   Menyediakan authentication state dan fungsi logout.
- *
- * - js/shared/popup.js
- *   Menampilkan notifikasi ketika logout gagal.
- *
- * DOM REFERENCES:
- * - #profileBtn : Tombol dropdown My Account.
- * - #logoutBtn  : Tombol logout customer.
- *
- * CUSTOM EVENTS:
- * - novaps:authchange
- *
- * HTML ATTRIBUTES:
- * - data-open            : Status dropdown.
- * - aria-expanded        : Status dropdown untuk accessibility.
- * - data-logout-redirect : URL tujuan setelah logout.
- *
- * Catatan:
- * Modul navbar tidak mengelola PHP Session secara langsung.
- * Proses autentikasi dan logout didelegasikan kepada
- * shared/session.js dan backend PHP.
- *
- * @author NovaPS Team
- * @version 1.0.0
  */
 
 (() => {
-
+  "use strict";
 
   // ==========================================
   // 1. DOM REFERENCES
   // ==========================================
 
-  // Ambil tombol untuk membuka dropdown akun.
+  // Desktop dropdown elements
   const profileBtn = document.getElementById("profileBtn");
-
-  // Ambil tombol logout customer.
   const logoutBtn = document.getElementById("logoutBtn");
+  const profileMenu = profileBtn?.parentElement;
 
-  // Hentikan inisialisasi jika halaman tidak
-  // memiliki elemen navbar yang dibutuhkan.
-  if (!profileBtn || !logoutBtn) {
-    return;
-  }
+  // Mobile menu elements
+  const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+  const mobileMenu = document.getElementById("mobileMenu");
+  const mobileLogoutBtn = document.getElementById("mobileLogoutBtn");
 
-  // Parent dari tombol profil digunakan
-  // sebagai container dropdown akun.
-  const profileMenu = profileBtn.parentElement;
-
+  // Mobile icon elements
+  const menuIconHamburger = document.getElementById("menuIconHamburger");
+  const menuIconClose = document.getElementById("menuIconClose");
 
   // ==========================================
-  // 2. NAVBAR STATE
+  // 2. STATE & CONFIG
   // ==========================================
 
-  // Menandai apakah proses logout sedang berjalan.
-  // Digunakan untuk mencegah request logout ganda.
   let loggingOut = false;
 
-
   // ==========================================
-  // 3. DROPDOWN HELPERS
+  // 3. HELPERS
   // ==========================================
 
   /**
-   * Mengatur status dropdown My Account.
-   *
-   * Atribut data-open digunakan oleh CSS untuk
-   * mengatur tampilan dropdown.
-   *
-   * Atribut aria-expanded memberikan informasi
-   * mengenai status dropdown kepada assistive
-   * technology seperti screen reader.
-   *
-   * @param {boolean} open True untuk membuka menu,
-   *                       false untuk menutup menu.
-   * @returns {void}
+   * Mengatur status dropdown desktop My Account.
    */
-  function setOpen(open) {
+  function setProfileOpen(open) {
+    if (!profileMenu || !profileBtn) return;
     profileMenu.toggleAttribute("data-open", open);
     profileBtn.setAttribute("aria-expanded", String(open));
   }
 
   /**
-   * Menutup dropdown My Account.
-   *
-   * Digunakan kembali oleh beberapa event handler
-   * agar proses penutupan menu tetap konsisten.
-   *
-   * @returns {void}
+   * Mengatur status mobile menu.
    */
-  function closeMenu() {
-    setOpen(false);
+  function setMobileMenuOpen(open) {
+    if (!mobileMenu || !mobileMenuBtn) return;
+
+    mobileMenu.toggleAttribute("data-open", open);
+    mobileMenuBtn.setAttribute("aria-expanded", String(open));
+
+    // Toggle visibility class
+    mobileMenu.classList.toggle("hidden", !open);
+
+    // Toggle icons
+    if (menuIconHamburger && menuIconClose) {
+      menuIconHamburger.classList.toggle("hidden", open);
+      menuIconHamburger.classList.toggle("block", !open);
+      menuIconClose.classList.toggle("hidden", !open);
+      menuIconClose.classList.toggle("block", open);
+    }
   }
 
+  function closeAllMenus() {
+    setProfileOpen(false);
+    setMobileMenuOpen(false);
+  }
 
   // ==========================================
-  // 4. DROPDOWN EVENT LISTENERS
+  // 4. EVENT LISTENERS
   // ==========================================
 
-  /**
-   * Menangani interaksi tombol My Account.
-   *
-   * Dropdown hanya dapat dibuka apabila
-   * authentication state customer aktif.
-   */
-  profileBtn.addEventListener("click", event => {
+  // --- Mobile Menu ---
 
-    // Cegah event click diteruskan ke document
-    // yang memiliki handler untuk menutup menu.
-    event.stopPropagation();
+  if (mobileMenuBtn && mobileMenu) {
+    mobileMenuBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const isOpen = mobileMenu.hasAttribute("data-open");
+      setMobileMenuOpen(!isOpen);
 
-    // Jangan membuka dropdown apabila customer
-    // belum terautentikasi.
-    if (!NovaPS.isLoggedIn()) {
-      closeMenu();
-      return;
+      // Close desktop menu if open
+      setProfileOpen(false);
+    });
+  }
+
+  // --- Desktop Dropdown ---
+
+  if (profileBtn) {
+    profileBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+
+      if (typeof NovaPS !== 'undefined' && !NovaPS.isLoggedIn()) {
+        setProfileOpen(false);
+        return;
+      }
+
+      const isOpen = profileMenu.hasAttribute("data-open");
+      setProfileOpen(!isOpen);
+
+      // Close mobile menu if open
+      setMobileMenuOpen(false);
+    });
+  }
+
+  // --- Global Clicks & Keys ---
+
+  document.addEventListener("click", (event) => {
+    // If clicking outside profile menu
+    if (profileMenu && !profileMenu.contains(event.target)) {
+      setProfileOpen(false);
     }
-
-    // Baca status dropdown saat ini dan
-    // ubah menjadi kondisi sebaliknya.
-    const isOpen = profileMenu.hasAttribute("data-open");
-    setOpen(!isOpen);
+    // If clicking outside mobile menu
+    if (mobileMenu && !mobileMenu.contains(event.target) && !mobileMenuBtn?.contains(event.target)) {
+      setMobileMenuOpen(false);
+    }
   });
 
-  // Tutup dropdown ketika event click
-  // diteruskan hingga document.
-  document.addEventListener("click", closeMenu);
-
-  // Izinkan pengguna menutup dropdown
-  // menggunakan tombol Escape.
-  document.addEventListener("keydown", event => {
+  document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      closeMenu();
+      closeAllMenus();
     }
   });
 
+  // --- Auth Changes ---
 
-  // ==========================================
-  // 5. AUTHENTICATION STATE SYNCHRONIZATION
-  // ==========================================
-
-  // Tutup dropdown apabila session tidak valid.
-  //
-  // Event novaps:authchange dikirim oleh session.js
-  // ketika authentication state diperbarui.
   document.addEventListener("novaps:authchange", () => {
-    if (!NovaPS.isLoggedIn()) {
-      closeMenu();
+    if (typeof NovaPS !== 'undefined' && !NovaPS.isLoggedIn()) {
+      closeAllMenus();
     }
   });
 
+  // --- Resize Handling ---
+
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (window.innerWidth >= 640) {
+        setMobileMenuOpen(false);
+      }
+    }, 150);
+  });
 
   // ==========================================
-  // 6. LOGOUT HANDLER
+  // 5. LOGOUT HANDLER
   // ==========================================
 
   /**
-   * Menangani proses logout customer.
-   *
-   * Proses logout didelegasikan kepada NovaPS.logout()
-   * agar session PHP diakhiri melalui backend.
-   *
-   * Tombol logout dinonaktifkan selama request
-   * berlangsung untuk mengurangi kemungkinan
-   * pengguna mengirim request berulang.
+   * Handler logout bersama untuk desktop & mobile.
    */
-  logoutBtn.addEventListener("click", async event => {
-
-    // Cegah perilaku bawaan elemen dan
-    // hentikan propagasi event click.
+  async function handleLogout(event, button) {
     event.preventDefault();
     event.stopPropagation();
 
-    // Abaikan interaksi apabila proses logout
-    // sebelumnya masih berlangsung.
-    if (loggingOut) {
-      return;
-    }
-
-
-    // ------------------------------------------
-    // 6.1. Logout Loading State
-    // ------------------------------------------
+    if (loggingOut) return;
 
     loggingOut = true;
-    logoutBtn.disabled = true;
-
-    // Simpan label awal agar dapat dikembalikan
-    // setelah proses logout selesai.
-    const originalText = logoutBtn.textContent;
-
-    logoutBtn.textContent = "Logging out...";
-
-
-    // ------------------------------------------
-    // 6.2. Server Logout Request
-    // ------------------------------------------
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = "Logging out...";
 
     try {
+      if (typeof NovaPS !== 'undefined' && NovaPS.logout) {
+        await NovaPS.logout();
+      }
 
-      // Tunggu server benar-benar menghapus PHP Session.
-      //
-      // NovaPS.logout() menangani request logout
-      // dan membersihkan authentication state.
-      await NovaPS.logout();
-
-      closeMenu();
-
-
-      // ----------------------------------------
-      // 6.3. Post-Logout Redirect
-      // ----------------------------------------
-
-      // Setelah logout, kembali ke halaman utama.
-      //
-      // URL tujuan dapat dikonfigurasi melalui
-      // atribut data-logout-redirect pada body.
-      // Jika tidak tersedia, gunakan /index.php.
+      closeAllMenus();
       const redirect = document.body.dataset.logoutRedirect || "/index.php";
-
-      // Ganti halaman saat ini dalam browser history.
       window.location.replace(redirect);
-
-
-    // ------------------------------------------
-    // 6.4. Logout Error Handling
-    // ------------------------------------------
-
     } catch (error) {
-
-      // Catat informasi error untuk debugging.
       console.error("Logout gagal:", error);
-
-      // Tampilkan notifikasi kegagalan menggunakan
-      // shared popup agar styling tetap konsisten.
-      await Popup.error(
-        "Gagal logout dari server. " +
-        "Silahkan coba lagi.",
-        "Logout Failed"
-      );
-
-
-    // ------------------------------------------
-    // 6.5. Restore Button State
-    // ------------------------------------------
-
-    } finally {
-
-      // Pulihkan status tombol setelah proses
-      // selesai, baik berhasil maupun gagal.
+      if (typeof Popup !== 'undefined' && Popup.error) {
+        await Popup.error("Gagal logout dari server. Silahkan coba lagi.", "Logout Failed");
+      }
       loggingOut = false;
-      logoutBtn.disabled = false;
-      logoutBtn.textContent = originalText;
+      button.disabled = false;
+      button.textContent = originalText;
     }
-  });
+  }
 
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", (e) => handleLogout(e, logoutBtn));
+  }
+
+  if (mobileLogoutBtn) {
+    mobileLogoutBtn.addEventListener("click", (e) => handleLogout(e, mobileLogoutBtn));
+  }
 
   // ==========================================
-  // 7. INITIAL AUTHENTICATION CHECK
+  // 6. INITIAL STATE
   // ==========================================
 
-  // Jika session baru kedaluwarsa, tutup dropdown.
-  //
-  // Tunggu verifikasi awal session selesai agar
-  // kondisi dropdown sesuai dengan hasil autentikasi.
-  NovaPS.authReady.then(isAuthenticated => {
-    if (!isAuthenticated) {
-      closeMenu();
-    }
-  });
+  if (typeof NovaPS !== 'undefined' && NovaPS.authReady) {
+    NovaPS.authReady.then(isAuthenticated => {
+      if (!isAuthenticated) {
+        closeAllMenus();
+      }
+    });
+  }
 })();

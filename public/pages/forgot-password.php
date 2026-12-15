@@ -146,6 +146,7 @@ function esc(string $value): string
         src="<?= asset('/assets/js/forgot-password.js') ?>"
         defer
     ></script>
+    <script src="<?= asset('/assets/js/shared/navbar.js') ?>" defer></script>
 </head>
 
 <body class="min-h-screen bg-slate-50 text-slate-800">
