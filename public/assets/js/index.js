@@ -104,21 +104,31 @@ initializeBackgrounds();
   const loginModal = createModal(loginElement);
   const unpaidModal = createModal(unpaidElement);
 
-  [
+[
     [loginElement, loginModal],
     [unpaidElement, unpaidModal]
-  ].forEach(([element, modal]) => {
+].forEach(([element, modal]) => {
     if (!element) return;
 
     element.addEventListener("click", event => {
-      if (
-        event.target === element ||
-        event.target.hasAttribute("data-close")
-      ) {
-        modal.close();
-      }
+        // Pastikan target merupakan elemen DOM.
+        if (!(event.target instanceof Element)) return;
+
+        // Gunakan closest() agar klik pada elemen SVG
+        // atau path di dalam tombol close tetap terdeteksi.
+        const closeButton =
+            event.target.closest("[data-close]");
+
+        // Tutup modal ketika backdrop atau tombol
+        // close di dalam modal diklik.
+        if (
+            event.target === element ||
+            (closeButton && element.contains(closeButton))
+        ) {
+            modal.close();
+        }
     });
-  });
+});
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
